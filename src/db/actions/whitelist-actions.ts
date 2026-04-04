@@ -1,29 +1,14 @@
 "use server";
 
 import { db } from "@/neynar-db-sdk/db";
-import { nftWhitelist, playerTasks, dailyStreaks, dailySolves } from "@/db/schema";
+import { nftWhitelist, playerTasks, dailyStreaks } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
+import {
+  WHITELIST_TASKS,
+  type WhitelistStatus,
+} from "./whitelist-defaults";
 
-// Campaign tasks required for whitelist qualification
-// Each task has an id and a point value — need ALL to qualify
-export const WHITELIST_TASKS = [
-  { id: "follow_x",         label: "Follow @anticswap on X",       points: 25 },
-  { id: "follow_farcaster", label: "Follow @jhon90 on Farcaster",  points: 25 },
-  { id: "join_telegram",    label: "Join Telegram group",           points: 20 },
-  { id: "share_rank",       label: "Share ZIP on Farcaster",        points: 15 },
-  { id: "play_3_days",      label: "Play 3 days in a row",          points: 15 },
-] as const;
-
-export type WhitelistTask = typeof WHITELIST_TASKS[number];
-
-export type WhitelistStatus = {
-  fid: number;
-  completedTaskIds: string[];
-  progress: number; // 0–100
-  qualified: boolean;
-  status: "pending" | "confirmed" | "minted";
-  qualifiedAt: Date | null;
-};
+export type { WhitelistStatus } from "./whitelist-defaults";
 
 async function ensureWhitelistTable() {
   try {

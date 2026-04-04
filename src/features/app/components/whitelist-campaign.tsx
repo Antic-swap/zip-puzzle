@@ -5,9 +5,11 @@ import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import {
   getWhitelistStatus,
   claimWhitelistSpot,
+} from "@/db/actions/whitelist-actions";
+import {
   WHITELIST_TASKS,
   type WhitelistStatus,
-} from "@/db/actions/whitelist-actions";
+} from "@/db/actions/whitelist-defaults";
 
 function ProgressRing({ progress }: { progress: number }) {
   const r = 36;
