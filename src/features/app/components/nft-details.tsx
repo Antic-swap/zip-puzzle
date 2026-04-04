@@ -32,10 +32,9 @@ function CountdownBlock({ value, label }: { value: number; label: string }) {
       <div
         className="w-14 h-14 flex items-center justify-center rounded-2xl font-black text-2xl font-mono"
         style={{
-          backgroundColor: "#141414",
-          border: "1.5px solid #a78bfa40",
-          color: "#a78bfa",
-          textShadow: "0 0 16px #a78bfa80",
+          backgroundColor: "#0d2020",
+          border: "1.5px solid #2a4a4a",
+          color: "#7dd3d0",
         }}
       >
         {String(value).padStart(2, "0")}
@@ -52,47 +51,70 @@ function NftArtPreview() {
 
   return (
     <div
-      className="relative w-full aspect-square rounded-3xl overflow-hidden"
+      className="relative w-full rounded-3xl overflow-hidden"
       style={{
-        background: "radial-gradient(ellipse at 30% 30%, #001a1a 0%, #0a0a0a 70%)",
-        border: "2px solid #00f5a040",
-        boxShadow: "0 0 40px #00f5a020, inset 0 0 60px #00e5a010",
+        aspectRatio: "1 / 1",
+        background: "radial-gradient(ellipse at 50% 40%, #0d2a2a 0%, #080f0f 60%, #050a0a 100%)",
+        border: "1.5px solid #1e3a3a",
+        boxShadow: "0 8px 40px #00000060",
       }}
     >
       {!imgFailed ? (
         <img
           src={NFT_IMAGE_URL}
           alt="OG Champion NFT — teal crystal on rose gold stand"
-          className="w-full h-full object-cover"
+          className="w-full h-full"
+          style={{ objectFit: "contain", padding: "16px" }}
           onError={() => setImgFailed(true)}
         />
       ) : (
-        /* Fallback: styled placeholder if image can't load */
         <div className="w-full h-full flex flex-col items-center justify-center gap-3">
           <div className="text-6xl">💎</div>
-          <div className="text-[#00f5a0] font-bold text-sm tracking-widest">OG CHAMPION NFT</div>
+          <div className="text-[#5eead4] font-bold text-sm tracking-widest">OG CHAMPION NFT</div>
           <div className="text-gray-600 text-xs">Crystal · Rose Gold Stand · Base Chain</div>
         </div>
       )}
 
-      {/* Overlay gradient at bottom */}
+      {/* Subtle bottom fade */}
       <div
-        className="absolute bottom-0 left-0 right-0 h-20"
-        style={{ background: "linear-gradient(to top, #0a0a0aee, transparent)" }}
+        className="absolute bottom-0 left-0 right-0 h-24 pointer-events-none"
+        style={{ background: "linear-gradient(to top, #050a0acc, transparent)" }}
       />
 
-      {/* Edition badge */}
+      {/* Edition badge — top left */}
       <div
-        className="absolute top-3 right-3 px-2.5 py-1 rounded-xl text-xs font-black"
-        style={{ backgroundColor: "#00000080", border: "1px solid #00f5a060", color: "#00f5a0", backdropFilter: "blur(8px)" }}
+        className="absolute top-3 left-3 px-2.5 py-1 rounded-xl text-xs font-bold"
+        style={{
+          backgroundColor: "#00000070",
+          border: "1px solid #2a4a4a",
+          color: "#7dd3d0",
+          backdropFilter: "blur(8px)",
+        }}
       >
         #1 / 1000
       </div>
 
+      {/* Rarity badge — top right */}
+      <div
+        className="absolute top-3 right-3 px-2.5 py-1 rounded-xl text-xs font-bold"
+        style={{
+          backgroundColor: "#00000070",
+          border: "1px solid #3a2a1a",
+          color: "#c9956a",
+          backdropFilter: "blur(8px)",
+        }}
+      >
+        OG
+      </div>
+
       {/* Name at bottom */}
       <div className="absolute bottom-3 left-4 right-4">
-        <div className="text-white font-black text-base" style={{ textShadow: "0 2px 8px #000" }}>OG Champion Crystal</div>
-        <div className="text-[#00f5a0] text-xs font-bold mt-0.5">ZIP Puzzle · Base Chain</div>
+        <div className="text-white font-black text-base tracking-tight" style={{ textShadow: "0 2px 12px #000" }}>
+          OG Champion Crystal
+        </div>
+        <div className="text-xs font-medium mt-0.5" style={{ color: "#7dd3d0" }}>
+          ZIP Puzzle · Base Chain
+        </div>
       </div>
     </div>
   );
@@ -120,14 +142,11 @@ export function NftDetails() {
 
       {/* Name + description */}
       <div>
-        <div
-          className="text-2xl font-black tracking-tight"
-          style={{ color: "#c4b5fd", textShadow: "0 0 20px #a78bfa60" }}
-        >
+        <div className="text-2xl font-black tracking-tight text-white">
           OG Champion NFT
         </div>
-        <div className="text-gray-400 text-sm mt-1.5 leading-relaxed">
-          A crystal trophy on-chain. The first 1,000 ZIP Puzzle players to secure their spot become OG Champions forever. Limited. Non-fungible. Yours.
+        <div className="text-gray-500 text-sm mt-1.5 leading-relaxed">
+          A crystal on-chain. The first 1,000 ZIP Puzzle players to secure their spot become OG Champions forever. Limited. Non-fungible. Yours.
         </div>
       </div>
 
@@ -135,11 +154,11 @@ export function NftDetails() {
       <div
         className="rounded-2xl p-4"
         style={{
-          background: "linear-gradient(135deg, #a78bfa12 0%, #7c3aed06 100%)",
-          border: "1.5px solid #a78bfa40",
+          background: "#0d1a1a",
+          border: "1.5px solid #1e3535",
         }}
       >
-        <div className="text-xs font-bold tracking-widest text-gray-500 mb-3">MINT OPENS IN</div>
+        <div className="text-xs font-bold tracking-widest text-gray-600 mb-3">MINT OPENS IN</div>
         {countdown.live ? (
           <div className="flex justify-between gap-2">
             <CountdownBlock value={countdown.days} label="DAYS" />
@@ -150,7 +169,7 @@ export function NftDetails() {
         ) : (
           <div
             className="text-center py-3 rounded-xl font-bold text-lg"
-            style={{ color: "#a78bfa", backgroundColor: "#a78bfa15" }}
+            style={{ color: "#7dd3d0", backgroundColor: "#0d2a2a" }}
           >
             🚀 Mint is LIVE!
           </div>
@@ -180,7 +199,7 @@ export function NftDetails() {
             <div className="flex items-center gap-2.5">
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-                style={{ backgroundColor: "#a78bfa20", border: "1px solid #a78bfa40" }}
+                style={{ backgroundColor: "#1a2020", border: "1px solid #2a3a3a" }}
               >
                 ⭐
               </div>
@@ -190,10 +209,7 @@ export function NftDetails() {
               </div>
             </div>
             <div className="text-right">
-              <div
-                className="text-base font-black"
-                style={{ color: "#a78bfa" }}
-              >
+              <div className="text-base font-black text-white">
                 {WL_PRICE_ETH} ETH
               </div>
               <div className="text-gray-600 text-xs">~$1.50</div>
@@ -205,7 +221,7 @@ export function NftDetails() {
             <div className="flex items-center gap-2.5">
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-                style={{ backgroundColor: "#00f5a015", border: "1px solid #00f5a030" }}
+                style={{ backgroundColor: "#1a1a20", border: "1px solid #2a2a3a" }}
               >
                 🌐
               </div>
@@ -215,10 +231,7 @@ export function NftDetails() {
               </div>
             </div>
             <div className="text-right">
-              <div
-                className="text-base font-black"
-                style={{ color: "#00f5a0" }}
-              >
+              <div className="text-base font-black" style={{ color: "#9ca3af" }}>
                 {PUBLIC_PRICE_ETH} ETH
               </div>
               <div className="text-gray-600 text-xs">~$6.00</div>
@@ -317,28 +330,28 @@ export function NftDetails() {
         <div
           className="rounded-2xl p-4 flex items-center gap-3"
           style={{
-            backgroundColor: isWL ? "#a78bfa10" : "#141414",
-            border: isWL ? "1.5px solid #a78bfa40" : "1.5px solid #1e1e1e",
+            backgroundColor: isWL ? "#0d2020" : "#141414",
+            border: isWL ? "1.5px solid #2a4a4a" : "1.5px solid #1e1e1e",
           }}
         >
           <div className="text-2xl shrink-0">{isWL ? "⭐" : "🔒"}</div>
           <div className="flex-1">
             <div
               className="text-sm font-bold"
-              style={{ color: isWL ? "#c4b5fd" : "#555" }}
+              style={{ color: isWL ? "#7dd3d0" : "#555" }}
             >
               {isWL ? "You're Whitelisted!" : "Not Whitelisted Yet"}
             </div>
-            <div className="text-xs mt-0.5" style={{ color: isWL ? "#a78bfa90" : "#444" }}>
+            <div className="text-xs mt-0.5" style={{ color: isWL ? "#4a8a88" : "#444" }}>
               {isWL
-                ? `Mint at ${WL_PRICE_ETH} ETH — save ${(PUBLIC_PRICE_ETH - WL_PRICE_ETH).toFixed(4)} ETH vs public price`
+                ? `Mint at ${WL_PRICE_ETH} ETH — save ${(PUBLIC_PRICE_ETH - WL_PRICE_ETH).toFixed(4)} ETH vs public`
                 : "Complete tasks in the Earn tab to get whitelisted"}
             </div>
           </div>
           {isWL && (
             <div
               className="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0"
-              style={{ backgroundColor: "#a78bfa25", border: "1px solid #a78bfa50", color: "#a78bfa" }}
+              style={{ backgroundColor: "#0d2a2a", border: "1px solid #2a4a4a", color: "#7dd3d0" }}
             >
               WL
             </div>
