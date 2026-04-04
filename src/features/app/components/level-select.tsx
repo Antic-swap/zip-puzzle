@@ -11,11 +11,13 @@ interface LevelSelectProps {
   completedIds: Set<string>;
   dailySolvedToday: boolean;
   playerStreak: { current: number; best: number } | null;
+  isCreator?: boolean;
+  onOpenAdmin?: () => void;
 }
 
 type Tab = "play" | "earn";
 
-export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerStreak }: LevelSelectProps) {
+export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerStreak, isCreator, onOpenAdmin }: LevelSelectProps) {
   const [tab, setTab] = useState<Tab>("play");
 
   const grouped = {
@@ -39,6 +41,18 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             Connect the dots · Fill every cell
           </p>
         </div>
+        <div className="flex items-end gap-2">
+        {/* Creator admin button — only visible to you */}
+        {isCreator && onOpenAdmin && (
+          <button
+            onClick={onOpenAdmin}
+            className="flex flex-col items-center px-3 py-2 rounded-2xl active:scale-95 transition-transform"
+            style={{ backgroundColor: "#141414", border: "1.5px solid #f5a62340" }}
+          >
+            <div className="text-base leading-none">⚙️</div>
+            <div className="text-xs mt-0.5 font-bold" style={{ color: "#f5a623" }}>Admin</div>
+          </button>
+        )}
         {/* Streak display */}
         {playerStreak && playerStreak.current > 0 && (
           <div
@@ -54,6 +68,7 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             <div className="text-xs text-gray-500 mt-0.5">day streak</div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Tab bar */}

@@ -7,8 +7,11 @@ import { GameScreen } from "./components/game-screen";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import { hasSolvedToday, getPlayerStreak } from "@/db/actions/daily-actions";
 import { getTodayKey } from "./daily-puzzle";
+import dynamic from "next/dynamic";
 
-type Screen = "select" | "game";
+const AdminPanel = dynamic(() => import("./components/admin-panel"), { ssr: false });
+
+type Screen = "select" | "game" | "admin";
 
 export function MiniApp() {
   const [screen, setScreen] = useState<Screen>("select");
@@ -64,6 +67,31 @@ export function MiniApp() {
     [user?.fid]
   );
 
+  const creatorFid = parseInt(process.env.NEXT_PUBLIC_USER_FID ?? "0");
+  const isCreator = user?.fid === creatorFid && creatorFid !== 0;
+
+  if (screen === "admin") {
+    return (
+      <div className="flex flex-col h-dvh bg-[#0a0a0a]">
+        <div className="flex items-center gap-3 px-5 pt-5 pb-3 shrink-0 border-b border-[#1a1a1a]">
+          <button
+            className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#141414] border border-[#222] text-gray-400 active:scale-95 transition-transform text-sm"
+            onClick={() => setScreen("select")}
+          >
+            ←
+          </button>
+          <div>
+            <div className="text-white font-bold text-sm">Creator Dashboard</div>
+            <div className="text-gray-600 text-xs">ZIP Puzzle admin</div>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto min-h-0">
+          <AdminPanel />
+        </div>
+      </div>
+    );
+  }
+
   if (screen === "game" && activeLevel) {
     return (
       <GameScreen
@@ -80,6 +108,8 @@ export function MiniApp() {
       completedIds={completedIds}
       dailySolvedToday={dailySolvedToday}
       playerStreak={playerStreak}
+      isCreator={isCreator}
+      onOpenAdmin={() => setScreen("admin")}
     />
   );
 }

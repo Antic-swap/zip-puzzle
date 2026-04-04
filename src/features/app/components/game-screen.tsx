@@ -63,6 +63,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
   const [myStreak, setMyStreak] = useState<number | null>(null);
   const [myBestStreak, setMyBestStreak] = useState<number | null>(null);
   const [myRank, setMyRank] = useState<number | null>(null);
+  // For daily: after solving, show leaderboard by default; for practice: show grid
   const [showLeaderboard, setShowLeaderboard] = useState(false);
 
   // Ensure DB tables exist on mount
@@ -97,10 +98,11 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
             user.displayName ?? user.username ?? `fid:${user.fid}`,
             getWeekKey(),
           ).catch(() => {});
-          // Figure out rank
+          // Figure out rank then auto-show leaderboard
           getDailyLeaderboard(level.dateKey!, 20).then((rows) => {
             const myRow = rows.find((r) => r.fid === user.fid);
             setMyRank(myRow?.rank ?? null);
+            setShowLeaderboard(true); // auto-open leaderboard after daily solve
           });
         });
       }
@@ -109,6 +111,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
 
   useEffect(() => {
     solvedCalled.current = false;
+    setShowLeaderboard(false);
   }, [level.id]);
 
   const handleCellPointerDown = useCallback(
@@ -127,7 +130,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
   return (
     <div className="flex flex-col h-dvh bg-[#0a0a0a]">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-3">
+      <div className="flex items-center justify-between px-5 pt-5 pb-3 shrink-0">
         <button
           className="w-10 h-10 flex items-center justify-center rounded-xl bg-[#141414] border border-[#222] text-gray-400 active:scale-95 transition-transform"
           onClick={onBack}
@@ -158,7 +161,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
       </div>
 
       {/* Stats row */}
-      <div className="flex gap-3 px-5 pb-3">
+      <div className="flex gap-3 px-5 pb-3 shrink-0">
         <div className="flex-1 rounded-xl bg-[#141414] border border-[#222] py-2 px-3 text-center">
           <div className="text-xs text-gray-500 mb-0.5">Time</div>
           <div className="text-white font-mono font-bold text-sm">{formatTime(elapsedMs)}</div>
@@ -173,8 +176,8 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
         </div>
       </div>
 
-      {/* Main area: grid OR leaderboard */}
-      <div className="flex-1 overflow-y-auto">
+      {/* Main area: grid OR leaderboard — takes all remaining space */}
+      <div className="flex-1 overflow-y-auto min-h-0">
         {showLeaderboard && isDaily && level.dateKey ? (
           <div className="px-5 pt-2 pb-4">
             <DailyLeaderboard
@@ -201,7 +204,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
         )}
       </div>
 
-      {/* Bottom controls */}
+      {/* Bottom controls — always shrink-0 so they never push main area */}
       <div className="px-5 pb-6 pt-2 shrink-0">
         {phase !== "solved" ? (
           <div className="flex gap-2">
@@ -235,57 +238,42 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
-            {/* Solved header */}
+          <div className="space-y-2">
+            {/* Compact solved banner */}
             <div
-              className="rounded-2xl p-4"
+              className="rounded-2xl px-4 py-3 flex items-center justify-between"
               style={{
                 background: `linear-gradient(135deg, ${diffColor}20, ${diffColor}08)`,
                 border: `1.5px solid ${diffColor}50`,
-                boxShadow: `0 0 24px ${diffColor}15`,
               }}
             >
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <div
-                    className="text-2xl font-black"
-                    style={{ color: diffColor, textShadow: `0 0 16px ${diffColor}80` }}
-                  >
-                    {isDaily ? "DAILY DONE! ⚡" : "SOLVED!"}
-                  </div>
-                  <div className="text-gray-400 text-sm">
-                    {formatTime(elapsedMs)} · {moves} moves{hintCount > 0 ? ` · ${hintCount} hints` : ""}
-                  </div>
+              <div>
+                <div
+                  className="text-lg font-black leading-tight"
+                  style={{ color: diffColor, textShadow: `0 0 12px ${diffColor}80` }}
+                >
+                  {isDaily ? "DAILY DONE! ⚡" : "SOLVED!"}
                 </div>
-                {/* Streak badge if daily */}
+                <div className="text-gray-400 text-xs mt-0.5">
+                  {formatTime(elapsedMs)} · {moves} moves{hintCount > 0 ? ` · ${hintCount} hints` : ""}
+                  {isDaily && myRank !== null && (
+                    <span className="ml-2 font-bold" style={{ color: diffColor }}>
+                      {myRank <= 3 ? ["🥇", "🥈", "🥉"][myRank - 1] : `Rank #${myRank}`}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
                 {isDaily && myStreak !== null && myBestStreak !== null && (
                   <StreakBadge streak={myStreak} bestStreak={myBestStreak} size="sm" />
                 )}
+                {isDaily && (
+                  <div className="text-right">
+                    <div className="text-gray-600 text-xs">Next</div>
+                    <div className="text-white text-xs font-mono font-bold"><Countdown /></div>
+                  </div>
+                )}
               </div>
-
-              {/* Rank display */}
-              {isDaily && myRank !== null && (
-                <div
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl mb-2"
-                  style={{ backgroundColor: "#141414", border: "1px solid #2a2a2a" }}
-                >
-                  <span className="text-gray-400 text-sm">Your rank today</span>
-                  <span className="text-white font-bold text-sm ml-auto">
-                    {myRank <= 3 ? ["🥇", "🥈", "🥉"][myRank - 1] : `#${myRank}`}
-                  </span>
-                </div>
-              )}
-
-              {/* Daily countdown */}
-              {isDaily && (
-                <div
-                  className="flex items-center justify-between px-3 py-2 rounded-xl"
-                  style={{ backgroundColor: "#141414", border: "1px solid #2a2a2a" }}
-                >
-                  <span className="text-gray-400 text-sm">Next puzzle</span>
-                  <span className="text-white font-bold text-sm font-mono"><Countdown /></span>
-                </div>
-              )}
             </div>
 
             {/* Action buttons */}
@@ -307,7 +295,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
                     color: showLeaderboard ? "#00f5a0" : "#9ca3af",
                   }}
                 >
-                  {showLeaderboard ? "Hide Board" : "🏆 Leaderboard"}
+                  {showLeaderboard ? "📋 Grid" : "🏆 Board"}
                 </button>
               )}
 
