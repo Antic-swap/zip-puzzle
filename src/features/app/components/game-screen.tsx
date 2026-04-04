@@ -123,9 +123,10 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
     [continueDrag]
   );
 
+  const rankTag = myRank ? (myRank <= 3 ? ` ${["🥇","🥈","🥉"][myRank-1]} Rank #${myRank}` : ` Rank #${myRank}`) : "";
   const shareText = isDaily
-    ? `I solved the ZIP daily puzzle for ${level.dateKey ? formatDateKey(level.dateKey) : "today"} in ${formatTime(elapsedMs)} with ${moves} moves! Can you beat me? 🧩⚡`
-    : `I solved the ZIP puzzle "${level.name}" in ${formatTime(elapsedMs)} with ${moves} moves! Can you beat it? 🧩⚡`;
+    ? `🧩 Solved today's ZIP daily puzzle in ${formatTime(elapsedMs)}!${rankTag}\n\n⚡ Earn real $ZIP tokens + win USDC & OG Champion NFT\n🏆 $ZIP listing soon on MEXC & Gate.io\n\nCan you beat my time? 👇`
+    : `🧩 Just solved "${level.name}" in ${formatTime(elapsedMs)} with ${moves} moves!\n\n⚡ ZIP Puzzle — earn real $ZIP tokens just by playing\n💵 USDC rewards + OG NFT for top players\n🏆 $ZIP listing soon on MEXC & Gate.io\n\nChallenge me 👇`;
 
   return (
     <div className="flex flex-col h-dvh bg-[#0a0a0a]">

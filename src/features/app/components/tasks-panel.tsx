@@ -180,7 +180,7 @@ export function TasksPanel() {
           ) : (
             <div className="shrink-0">
               <ShareButton
-                text="I'm playing ZIP Puzzle on Farcaster! Connect dots, fill the grid, earn ZIP tokens. Come challenge me! 🧩⚡"
+                text="🧩 ZIP Puzzle is LIVE on Farcaster!\n\n⚡ Earn real $ZIP tokens just by playing\n💵 Win USDC rewards + OG Champion NFT\n🏆 $ZIP listing soon on MEXC & Gate.io\n\nConnect dots → fill the grid → get paid. This is the puzzle game with real rewards 👇"
                 queryParams={{ ref: "share_task" }}
                 variant="default"
                 className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#00f5a025] border border-[#00f5a040] text-[#00f5a0]"
