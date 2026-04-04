@@ -327,22 +327,22 @@ export function TournamentCard({ onPlayTournament }: TournamentCardProps) {
 
   useEffect(() => { load(); }, [load]);
 
+  // ── All hooks must come before any conditional returns ──
+  const now = Date.now();
+  const startsAt = tournament ? new Date(tournament.startsAt).getTime() : 0;
+  const endsAt = tournament ? startsAt + tournament.durationSeconds * 1000 : 0;
+  const isUpcoming = tournament ? now < startsAt : false;
+  const isLive = tournament ? now >= startsAt && now < endsAt && tournament.status === "live" : false;
+  const isEnded = tournament ? (now >= endsAt || tournament.status === "ended" || tournament.status === "distributed") : false;
+  const hasJoined = !!entry && entry.paymentStatus === "confirmed";
+  const hasSolved = !!entry?.solvedAt;
+  const countdownTarget = !tournament ? null : isUpcoming ? new Date(startsAt) : isLive ? new Date(endsAt) : null;
+  const countdown = useCountdown(countdownTarget);
+
   if (!loaded) return (
     <div className="mx-4 mb-5 rounded-2xl animate-pulse" style={{ backgroundColor: "#141414", height: 100 }} />
   );
   if (!tournament) return null;
-
-  const now = Date.now();
-  const startsAt = new Date(tournament.startsAt).getTime();
-  const endsAt = startsAt + tournament.durationSeconds * 1000;
-  const isUpcoming = now < startsAt;
-  const isLive = now >= startsAt && now < endsAt && tournament.status === "live";
-  const isEnded = now >= endsAt || tournament.status === "ended" || tournament.status === "distributed";
-
-  const hasJoined = !!entry && entry.paymentStatus === "confirmed";
-  const hasSolved = !!entry?.solvedAt;
-
-  const countdown = useCountdown(isUpcoming ? new Date(startsAt) : isLive ? new Date(endsAt) : null);
 
   if (view === "join" && tournament) return (
     <div className="mx-4 mb-5">
