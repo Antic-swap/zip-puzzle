@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, timestamp, uuid } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, timestamp, uuid, numeric } from "drizzle-orm/pg-core";
 
 /**
  * Key-Value Store Table — DO NOT EDIT
@@ -94,6 +94,71 @@ export const appConfig = pgTable("app_config", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/**
+ * Tournaments — prize pool puzzle events with real entry fees
+ * status: "draft" | "open" | "live" | "ended" | "distributed"
+ * currency: "USDC" | "ETH"
+ * distributionMode: "manual" | "auto"
+ */
+export const tournaments = pgTable("tournaments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  description: text("description"),
+  // Puzzle (copied from custom_puzzles at creation time)
+  puzzleId: text("puzzle_id"),          // ref to custom_puzzles.id (informational)
+  puzzleName: text("puzzle_name").notNull(),
+  puzzleGridSize: integer("puzzle_grid_size").notNull().default(7),
+  puzzleDotsJson: text("puzzle_dots_json").notNull(),  // JSON DotCell[]
+  // Timing
+  startsAt: timestamp("starts_at").notNull(),
+  durationSeconds: integer("duration_seconds").notNull().default(3600), // solve window
+  // Payment
+  entryFee: numeric("entry_fee", { precision: 18, scale: 6 }).notNull(), // in currency units
+  currency: text("currency").notNull().default("USDC"),  // "USDC" | "ETH"
+  // Prize splits (stored as integers, sum to 100)
+  splitRank1: integer("split_rank1").notNull().default(30),
+  splitRank2: integer("split_rank2").notNull().default(20),
+  splitRank3: integer("split_rank3").notNull().default(20),
+  splitTreasury: integer("split_treasury").notNull().default(30),
+  // Treasury wallet (where treasury % goes)
+  treasuryAddress: text("treasury_address"),
+  // Distribution
+  distributionMode: text("distribution_mode").notNull().default("manual"), // "manual" | "auto"
+  distributedAt: timestamp("distributed_at"),
+  distributionTxJson: text("distribution_tx_json"),  // JSON of tx hashes
+  status: text("status").notNull().default("draft"),
+  // Pool tracking
+  totalPoolRaw: numeric("total_pool_raw", { precision: 18, scale: 6 }).notNull().default("0"),
+  participantCount: integer("participant_count").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/** Tournament entries — one row per (tournament, fid) */
+export const tournamentEntries = pgTable("tournament_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournamentId: uuid("tournament_id").notNull(),
+  fid: integer("fid").notNull(),
+  username: text("username").notNull(),
+  displayName: text("display_name").notNull(),
+  avatarUrl: text("avatar_url"),
+  walletAddress: text("wallet_address").notNull(),
+  // Payment
+  txHash: text("tx_hash"),              // on-chain payment tx
+  amountPaid: numeric("amount_paid", { precision: 18, scale: 6 }),
+  paymentStatus: text("payment_status").notNull().default("pending"), // "pending"|"confirmed"|"failed"
+  // Solve result
+  solvedAt: timestamp("solved_at"),
+  elapsedMs: integer("elapsed_ms"),
+  moves: integer("moves"),
+  rank: integer("rank"),                // assigned after tournament ends
+  // Payout
+  prizeAmount: numeric("prize_amount", { precision: 18, scale: 6 }),
+  payoutTxHash: text("payout_tx_hash"),
+  payoutStatus: text("payout_status").notNull().default("none"), // "none"|"pending"|"sent"|"failed"
+  joinedAt: timestamp("joined_at").defaultNow().notNull(),
 });
 
 /** Creator-published custom puzzles — one row per published puzzle */

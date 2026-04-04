@@ -32,8 +32,9 @@ import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
 import { getPuzzleHistory, type CustomPuzzle } from "@/db/actions/custom-puzzle-actions";
 import { PuzzleBuilder } from "@/features/app/components/puzzle-builder";
+import { TournamentAdmin } from "@/features/app/components/tournament-admin";
 
-type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft" | "zip" | "puzzles";
+type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft" | "zip" | "puzzles" | "tournaments";
 
 interface Player {
   fid: number;
@@ -405,6 +406,7 @@ export default function AdminPanel() {
           { id: "nft", label: "💎 NFT Mint" },
           { id: "zip", label: "⚡ ZIP Token" },
           { id: "puzzles", label: "🧩 Puzzles" },
+          { id: "tournaments", label: "🏆 Tournaments" },
         ] as { id: Tab; label: string }[]).map((t) => (
           <button
             key={t.id}
@@ -1156,6 +1158,11 @@ export default function AdminPanel() {
             onPublished={loadData}
             showToast={showToast}
           />
+        )}
+
+        {/* ── Tournaments ── */}
+        {tab === "tournaments" && (
+          <TournamentAdmin showToast={showToast} />
         )}
 
       </div>

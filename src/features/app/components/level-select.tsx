@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PuzzleLevel } from "../types";
 import { LEVELS, DIFFICULTY_COLORS } from "../levels";
 import { DailyCard } from "./daily-card";
+import { TournamentCard } from "./tournament-card";
 import { TasksPanel } from "./tasks-panel";
 import { RewardsTracker } from "./rewards-tracker";
 import { NftDetails } from "./nft-details";
@@ -170,6 +171,9 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
               </div>
             </div>
           </div>
+
+          {/* Tournament card — shows when an active tournament exists */}
+          <TournamentCard onPlayTournament={(level) => onSelect(level as PuzzleLevel & { dateKey?: string })} />
 
           {/* Daily puzzle card */}
           <DailyCard
