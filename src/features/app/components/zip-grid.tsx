@@ -272,7 +272,7 @@ export function ZipGrid({
               ) : null}
 
               {/* Pulse ring on last path cell */}
-              {isLast && !dot && !isHint && (
+              {isLast && !dot && (
                 <div
                   className="absolute inset-0 rounded-lg pointer-events-none"
                   style={{
