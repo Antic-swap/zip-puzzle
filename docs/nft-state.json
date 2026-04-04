@@ -1,0 +1,25 @@
+{
+  "collection": {
+    "slug": "zip-og-champion",
+    "name": "ZIP OG Champion",
+    "symbol": "ZIPOG",
+    "description": "Weekly top 3 ZIP Puzzle champions. A turquoise crystal trophy badge.",
+    "network": "base",
+    "maxSupply": 0,
+    "royaltyBps": 0,
+    "pricePerTokenWei": "0",
+    "maxPerWallet": 1,
+    "maxPerTx": 1,
+    "tokenNamePrefix": "ZIP OG Champion",
+    "collectionImagePrompt": "A stunning turquoise crystal trophy with glowing neon cyan light emanating from within. Dark background, cinematic lighting. The crystal is faceted like a gem with the letters AP engraved on it. Luxury award trophy aesthetic, ultra-detailed 3D render.",
+    "tokenImagePrompt": "A stunning turquoise crystal trophy with glowing neon cyan light. Dark moody background, cinematic.",
+    "pricingTier": "free",
+    "deploy": {
+      "status": "failed",
+      "contractAddress": null,
+      "collectionImageUrl": "https://cdn.neynar.com/nft/generated/5a784c72-5b7a-4fba-b40f-57a19eab6132/1775301417142-2299fbed-8685-40a1-83a2-22bc25ec5b1b.png",
+      "transactionHash": null,
+      "error": "InsufficientFunds — server wallet needs ETH on Base for gas (~0.0000046 ETH, ~$0.01)"
+    }
+  }
+}

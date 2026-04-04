@@ -80,7 +80,7 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             className="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all"
             style={{
               backgroundColor: tab === t ? (t === "earn" ? "#f5a62320" : "#00f5a020") : "transparent",
-              border: tab === t ? `1.5px solid ${t === "earn" ? "#f5a62360" : "#00f5a060"}` : "1.5px solid transparent",
+              border: tab === t ? (t === "earn" ? "1.5px solid #f5a62360" : "1.5px solid #00f5a060") : "1.5px solid transparent",
               color: tab === t ? (t === "earn" ? "#f5a623" : "#00f5a0") : "#555",
             }}
           >

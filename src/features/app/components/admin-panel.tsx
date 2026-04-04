@@ -220,7 +220,7 @@ export default function AdminPanel() {
       {toast && (
         <div
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-xl"
-          style={{ backgroundColor: toast.ok ? "#00f5a0", color: "#000", minWidth: 200, textAlign: "center" }}
+          style={{ backgroundColor: toast.ok ? "#00f5a0" : "#ff4d4d", color: "#000", minWidth: 200, textAlign: "center" }}
         >
           {toast.msg}
         </div>

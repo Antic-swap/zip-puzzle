@@ -13,8 +13,8 @@ import {
   http,
   formatEther,
   parseEther,
-  type PublicClient,
 } from "viem";
+type PublicClient = ReturnType<typeof createPublicClient>;
 import { base, optimism, baseSepolia } from "viem/chains";
 
 // ============================================================================

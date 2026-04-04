@@ -92,12 +92,12 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
           setMyStreak(streak);
           setMyBestStreak(bestStreak);
           // Upsert weekly score after daily solve
-          upsertWeeklyScore(
-            user.fid,
-            user.username ?? `fid:${user.fid}`,
-            user.displayName ?? user.username ?? `fid:${user.fid}`,
-            getWeekKey(),
-          ).catch(() => {});
+          upsertWeeklyScore({
+            fid: user.fid,
+            username: user.username ?? `fid:${user.fid}`,
+            displayName: user.displayName ?? user.username ?? `fid:${user.fid}`,
+            weekKey: getWeekKey(),
+          }).catch(() => {});
           // Figure out rank then auto-show leaderboard
           getDailyLeaderboard(level.dateKey!, 20).then((rows) => {
             const myRow = rows.find((r) => r.fid === user.fid);
