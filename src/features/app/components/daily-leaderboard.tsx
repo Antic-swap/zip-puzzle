@@ -10,6 +10,8 @@ interface DailyLeaderboardProps {
   currentFid?: number;
   myElapsedMs?: number;
   myRank?: number;
+  /** Pre-fetched rows — if provided, skips the fetch entirely for instant render */
+  initialRows?: LeaderboardRow[];
 }
 
 function formatTime(ms: number) {
@@ -26,16 +28,40 @@ function getRankEmoji(rank: number) {
   return `#${rank}`;
 }
 
-export function DailyLeaderboard({ dateKey, currentFid, myElapsedMs, myRank }: DailyLeaderboardProps) {
-  const [rows, setRows] = useState<LeaderboardRow[]>([]);
-  const [loading, setLoading] = useState(true);
+function LeaderboardSkeleton() {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
+          style={{ backgroundColor: "#141414", border: "1.5px solid #1e1e1e" }}
+        >
+          <div className="w-8 h-5 rounded bg-[#222] shrink-0" style={{ opacity: 1 - i * 0.15 }} />
+          <div className="w-8 h-8 rounded-full bg-[#222] shrink-0" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-3 rounded bg-[#222] w-28" />
+            <div className="h-2.5 rounded bg-[#1a1a1a] w-16" />
+          </div>
+          <div className="w-10 h-4 rounded bg-[#222] shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DailyLeaderboard({ dateKey, currentFid, myElapsedMs, myRank, initialRows }: DailyLeaderboardProps) {
+  const [rows, setRows] = useState<LeaderboardRow[]>(initialRows ?? []);
+  const [loading, setLoading] = useState(!initialRows);
 
   useEffect(() => {
+    // If we already have data, don't re-fetch (use it immediately)
+    if (initialRows && initialRows.length >= 0) return;
     getDailyLeaderboard(dateKey, 20).then((data) => {
       setRows(data);
       setLoading(false);
     });
-  }, [dateKey]);
+  }, [dateKey, initialRows]);
 
   return (
     <div className="w-full">
@@ -55,9 +81,7 @@ export function DailyLeaderboard({ dateKey, currentFid, myElapsedMs, myRank }: D
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <div className="text-gray-600 text-sm">Loading...</div>
-        </div>
+        <LeaderboardSkeleton />
       ) : rows.length === 0 ? (
         <div
           className="flex flex-col items-center justify-center py-8 rounded-2xl"

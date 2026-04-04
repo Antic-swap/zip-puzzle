@@ -14,6 +14,7 @@ import {
   recordDailySolve,
   ensureTablesExist,
   getDailyLeaderboard,
+  type LeaderboardRow,
 } from "@/db/actions/daily-actions";
 import { upsertWeeklyScore } from "@/db/actions/reward-actions";
 import { getWeekKey } from "../token-config";
@@ -23,6 +24,8 @@ interface GameScreenProps {
   onBack: () => void;
   onSolved: (levelId: string, elapsedMs: number, moves: number) => void;
   alreadySolvedToday?: boolean;
+  /** Pre-fetched leaderboard rows for instant render */
+  initialLeaderboard?: LeaderboardRow[];
 }
 
 function formatTime(ms: number) {
@@ -49,7 +52,7 @@ function Countdown() {
   );
 }
 
-export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: GameScreenProps) {
+export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initialLeaderboard }: GameScreenProps) {
   const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const { data: user } = useFarcasterUser();
@@ -66,22 +69,32 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: Game
   const [myRank, setMyRank] = useState<number | null>(null);
   // For daily: after solving, show leaderboard by default; for practice: show grid
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  // Cached leaderboard rows — start with pre-fetched data if available
+  const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardRow[]>(initialLeaderboard ?? []);
 
   // Ensure DB tables exist on mount
   useEffect(() => {
     ensureTablesExist();
   }, []);
 
-  // If already solved today, load rank + show leaderboard immediately
+  // If already solved today, find rank from pre-fetched data or fetch if missing
   useEffect(() => {
     if (alreadySolvedToday && isDaily && level.dateKey && user?.fid) {
-      getDailyLeaderboard(level.dateKey, 20).then((rows) => {
-        const myRow = rows.find((r) => r.fid === user.fid);
+      if (initialLeaderboard && initialLeaderboard.length > 0) {
+        // Instant — use pre-fetched data
+        const myRow = initialLeaderboard.find((r) => r.fid === user.fid);
         setMyRank(myRow?.rank ?? null);
         setShowLeaderboard(true);
-      });
+      } else {
+        getDailyLeaderboard(level.dateKey, 20).then((rows) => {
+          setLeaderboardRows(rows);
+          const myRow = rows.find((r) => r.fid === user.fid);
+          setMyRank(myRow?.rank ?? null);
+          setShowLeaderboard(true);
+        });
+      }
     }
-  }, [alreadySolvedToday, isDaily, level.dateKey, user?.fid]);
+  }, [alreadySolvedToday, isDaily, level.dateKey, user?.fid, initialLeaderboard]);
 
   // Record solve when daily puzzle is completed
   useEffect(() => {
@@ -110,11 +123,12 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: Game
             displayName: user.displayName ?? user.username ?? `fid:${user.fid}`,
             weekKey: getWeekKey(),
           }).catch(() => {});
-          // Figure out rank then auto-show leaderboard
+          // Fetch fresh leaderboard after solve (includes the player's new entry)
           getDailyLeaderboard(level.dateKey!, 20).then((rows) => {
+            setLeaderboardRows(rows);
             const myRow = rows.find((r) => r.fid === user.fid);
             setMyRank(myRow?.rank ?? null);
-            setShowLeaderboard(true); // auto-open leaderboard after daily solve
+            setShowLeaderboard(true);
           });
         });
       }
@@ -198,6 +212,7 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: Game
               currentFid={user?.fid}
               myElapsedMs={elapsedMs}
               myRank={myRank ?? undefined}
+              initialRows={leaderboardRows.length > 0 ? leaderboardRows : undefined}
             />
           </div>
         ) : (
@@ -256,11 +271,17 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: Game
               <button
                 className="w-full py-3 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
                 onClick={() => {
-                  if (!showLeaderboard && level.dateKey && user?.fid) {
-                    getDailyLeaderboard(level.dateKey, 20).then((rows) => {
-                      const myRow = rows.find((r) => r.fid === user.fid);
-                      setMyRank(myRow?.rank ?? null);
-                    });
+                  if (!showLeaderboard && level.dateKey) {
+                    if (leaderboardRows.length === 0) {
+                      // Only fetch if we don't have data yet
+                      getDailyLeaderboard(level.dateKey, 20).then((rows) => {
+                        setLeaderboardRows(rows);
+                        if (user?.fid) {
+                          const myRow = rows.find((r) => r.fid === user.fid);
+                          setMyRank(myRow?.rank ?? null);
+                        }
+                      });
+                    }
                   }
                   setShowLeaderboard((v) => !v);
                 }}
