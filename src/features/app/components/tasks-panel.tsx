@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
+import { ShareButton } from "@/neynar-farcaster-sdk/mini";
 import { SOCIAL, ZIP_REWARDS } from "@/features/app/token-config";
 
-const TASKS = [
+const SOCIAL_TASKS = [
   {
     id: "follow_x",
     label: `Follow @${SOCIAL.xHandle} on X`,
@@ -50,7 +51,6 @@ export function TasksPanel() {
     window.open(url, "_blank");
     if (!user?.fid) return;
     setVerifying(taskId);
-    // Short delay so user can actually do the action
     await new Promise((r) => setTimeout(r, 2000));
     try {
       const res = await fetch("/api/tasks/verify", {
@@ -64,14 +64,35 @@ export function TasksPanel() {
     setVerifying(null);
   };
 
-  const totalEarned = TASKS.filter((t) => completed.includes(t.id)).reduce((s, t) => s + t.reward, 0);
+  const claimShareTask = async () => {
+    if (!user?.fid) return;
+    setVerifying("share_rank");
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const res = await fetch("/api/tasks/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fid: user.fid, taskType: "share_rank" }),
+      });
+      const data = await res.json();
+      if (data.success) setCompleted(data.completedTasks ?? []);
+    } catch {}
+    setVerifying(null);
+  };
+
+  const shareRankDone = completed.includes("share_rank");
+  const socialTotal = SOCIAL_TASKS.filter((t) => completed.includes(t.id)).reduce((s, t) => s + t.reward, 0);
+  const shareTotal = shareRankDone ? ZIP_REWARDS.shareRank : 0;
+  const totalEarned = socialTotal + shareTotal;
 
   return (
     <div className="px-4 py-4">
       <div className="flex items-center justify-between mb-4">
         <div>
           <div className="text-white font-bold text-base">Earn ZIP Tokens</div>
-          <div className="text-gray-500 text-xs mt-0.5">Complete tasks for up to {ZIP_REWARDS.followX + ZIP_REWARDS.followFarcaster + ZIP_REWARDS.joinTelegram} ZIP</div>
+          <div className="text-gray-500 text-xs mt-0.5">
+            Complete tasks for up to {ZIP_REWARDS.followX + ZIP_REWARDS.followFarcaster + ZIP_REWARDS.joinTelegram + ZIP_REWARDS.shareRank} ZIP
+          </div>
         </div>
         {totalEarned > 0 && (
           <div
@@ -84,7 +105,8 @@ export function TasksPanel() {
       </div>
 
       <div className="space-y-3">
-        {TASKS.map((task) => {
+        {/* Social tasks */}
+        {SOCIAL_TASKS.map((task) => {
           const done = completed.includes(task.id);
           const busy = verifying === task.id;
           return (
@@ -92,7 +114,7 @@ export function TasksPanel() {
               key={task.id}
               className="flex items-center gap-3 p-4 rounded-2xl"
               style={{
-                backgroundColor: done ? "#141414" : "#141414",
+                backgroundColor: "#141414",
                 border: done ? `1.5px solid ${task.color}40` : "1.5px solid #222",
               }}
             >
@@ -104,9 +126,7 @@ export function TasksPanel() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-white text-sm font-semibold truncate">{task.label}</div>
-                <div className="text-gray-500 text-xs mt-0.5">
-                  +{task.reward} ZIP
-                </div>
+                <div className="text-[#f5a623] text-xs mt-0.5 font-bold">+{task.reward} ZIP</div>
               </div>
               <button
                 onClick={() => !done && claimTask(task.id, task.url)}
@@ -115,7 +135,7 @@ export function TasksPanel() {
                 style={{
                   backgroundColor: done ? `${task.color}20` : `${task.color}25`,
                   border: `1.5px solid ${done ? task.color + "50" : task.color + "40"}`,
-                  color: done ? task.color : task.color,
+                  color: task.color,
                   opacity: busy ? 0.7 : 1,
                 }}
               >
@@ -124,16 +144,65 @@ export function TasksPanel() {
             </div>
           );
         })}
+
+        {/* Share rank task */}
+        <div
+          className="flex items-center gap-3 p-4 rounded-2xl"
+          style={{
+            backgroundColor: "#141414",
+            border: shareRankDone ? "1.5px solid #00f5a040" : "1.5px solid #222",
+          }}
+        >
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0"
+            style={{ backgroundColor: "#00f5a015", border: "1px solid #00f5a030" }}
+          >
+            📣
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-white text-sm font-semibold">Share your ZIP rank</div>
+            <div className="text-[#f5a623] text-xs mt-0.5 font-bold">+{ZIP_REWARDS.shareRank} ZIP</div>
+          </div>
+          {shareRankDone ? (
+            <div
+              className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold"
+              style={{ backgroundColor: "#00f5a020", border: "1.5px solid #00f5a050", color: "#00f5a0" }}
+            >
+              ✓ Done
+            </div>
+          ) : verifying === "share_rank" ? (
+            <div
+              className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold"
+              style={{ backgroundColor: "#00f5a010", border: "1.5px solid #00f5a030", color: "#00f5a0", opacity: 0.7 }}
+            >
+              ...
+            </div>
+          ) : (
+            <div className="shrink-0">
+              <ShareButton
+                text="I'm playing ZIP Puzzle on Farcaster! Connect dots, fill the grid, earn ZIP tokens. Come challenge me! 🧩⚡"
+                queryParams={{ ref: "share_task" }}
+                variant="default"
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#00f5a025] border border-[#00f5a040] text-[#00f5a0]"
+                onSuccess={claimShareTask}
+              >
+                Share →
+              </ShareButton>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Breakdown */}
       <div
         className="mt-4 p-4 rounded-2xl"
         style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}
       >
-        <div className="text-xs text-gray-500 font-bold tracking-widest mb-2">DAILY ZIP BREAKDOWN</div>
+        <div className="text-xs text-gray-500 font-bold tracking-widest mb-2">ZIP REWARDS BREAKDOWN</div>
         <div className="space-y-1.5">
           {[
-            { label: "Follow tasks", value: `up to ${ZIP_REWARDS.followX + ZIP_REWARDS.followFarcaster + ZIP_REWARDS.joinTelegram}` },
+            { label: "Social tasks", value: `up to ${ZIP_REWARDS.followX + ZIP_REWARDS.followFarcaster + ZIP_REWARDS.joinTelegram}` },
+            { label: "Share your rank", value: `${ZIP_REWARDS.shareRank} ZIP` },
             { label: "Daily play streak", value: `up to ${ZIP_REWARDS.dailyPlayMax}` },
             { label: "Farcaster reputation", value: `up to ${ZIP_REWARDS.reputationMax}` },
             { label: "Weekly top 20", value: `${ZIP_REWARDS.weeklyTop20} ZIP` },

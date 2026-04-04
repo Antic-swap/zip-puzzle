@@ -16,7 +16,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing fid or taskType" }, { status: 400 });
     }
 
-    const validTasks = ["follow_x", "follow_farcaster", "join_telegram"];
+    const validTasks = ["follow_x", "follow_farcaster", "join_telegram", "share_rank"];
     if (!validTasks.includes(taskType)) {
       return NextResponse.json({ error: "Unknown task type" }, { status: 400 });
     }
@@ -60,6 +60,10 @@ export async function POST(request: Request) {
         verified = true;
         message = "Follow recorded";
       }
+    } else if (taskType === "share_rank") {
+      // Share task: triggered after user shares — self-report
+      verified = true;
+      message = "Share recorded — +500 ZIP earned!";
     } else {
       // X follow and Telegram: trust-based self-report
       verified = true;

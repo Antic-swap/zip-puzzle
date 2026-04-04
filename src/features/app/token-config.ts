@@ -43,6 +43,7 @@ export const ZIP_REWARDS = {
   followX: 500,           // follow @anticswap on X
   followFarcaster: 500,   // follow jhon90 on Farcaster
   joinTelegram: 500,      // join t.me/officialzip
+  shareRank: 500,         // share your rank on Farcaster
   dailyPlayMax: 1500,     // streak-based daily play bonus
 
   // Farcaster reputation bonus — max 1000
