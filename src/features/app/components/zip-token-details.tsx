@@ -7,10 +7,12 @@ import {
   type RoadmapPhase,
   type ExchangeListing,
   type TokenomicsSlice,
+} from "@/db/actions/token-info-actions";
+import {
   DEFAULT_ROADMAP,
   DEFAULT_LISTINGS,
   DEFAULT_TOKENOMICS,
-} from "@/db/actions/token-info-actions";
+} from "@/db/actions/token-info-defaults";
 
 // ── Tokenomics donut chart (pure SVG) ────────────────────────────────────────
 

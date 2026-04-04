@@ -20,13 +20,15 @@ import {
 import {
   getTokenInfo,
   saveTokenInfo,
-  DEFAULT_ROADMAP,
-  DEFAULT_LISTINGS,
-  DEFAULT_TOKENOMICS,
   type TokenInfo,
   type RoadmapPhase,
   type ExchangeListing,
 } from "@/db/actions/token-info-actions";
+import {
+  DEFAULT_ROADMAP,
+  DEFAULT_LISTINGS,
+  DEFAULT_TOKENOMICS,
+} from "@/db/actions/token-info-defaults";
 import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
 
