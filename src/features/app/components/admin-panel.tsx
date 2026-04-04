@@ -10,10 +10,17 @@ import {
   setAppConfig,
 } from "@/db/actions/reward-actions";
 import { getWhitelistEntries, updateWhitelistStatus } from "@/db/actions/whitelist-actions";
+import {
+  getMintConfig,
+  setMintStatus,
+  setMintPrices,
+  setMintDate,
+  type MintConfig,
+} from "@/db/actions/mint-config-actions";
 import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
 
-type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist";
+type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft";
 
 interface Player {
   fid: number;
@@ -79,6 +86,19 @@ export default function AdminPanel() {
   const [sending, setSending] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
 
+  // NFT mint config state
+  const [mintConfig, setMintConfig] = useState<MintConfig>({
+    mintStatus: "closed",
+    wlPriceEth: 0.0005,
+    publicPriceEth: 0.002,
+    mintDateIso: "2026-04-19T18:00:00Z",
+  });
+  const [mintSaving, setMintSaving] = useState(false);
+  const [wlPriceInput, setWlPriceInput] = useState("0.0005");
+  const [pubPriceInput, setPubPriceInput] = useState("0.002");
+  // datetime-local value: "YYYY-MM-DDTHH:MM"
+  const [mintDateInput, setMintDateInput] = useState("2026-04-19T18:00");
+
   // Send USDC form
   const [selectedFid, setSelectedFid] = useState<number | null>(null);
   const [selectedName, setSelectedName] = useState("");
@@ -98,20 +118,55 @@ export default function AdminPanel() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [wb, pb, rb, zipStatus, wl] = await Promise.all([
+    const [wb, pb, rb, zipStatus, wl, mc] = await Promise.all([
       getWeeklyLeaderboard(weekKey, 20),
       getAllPlayers(100),
       getRewardHistory(50),
       isZipDistributionActive(),
       getWhitelistEntries(200),
+      getMintConfig(),
     ]);
     setWeeklyRows(wb as WeeklyRow[]);
     setPlayers(pb as Player[]);
     setRewards(rb as RewardRow[]);
     setZipActive(zipStatus);
     setWhitelist(wl as typeof whitelist);
+    setMintConfig(mc);
+    setWlPriceInput(mc.wlPriceEth.toString());
+    setPubPriceInput(mc.publicPriceEth.toString());
+    // Convert ISO to datetime-local format (strip seconds)
+    setMintDateInput(mc.mintDateIso.slice(0, 16));
     setLoading(false);
   }, [weekKey]);
+
+  const saveMintConfig = async () => {
+    setMintSaving(true);
+    try {
+      const wl = parseFloat(wlPriceInput);
+      const pub = parseFloat(pubPriceInput);
+      const dateIso = new Date(mintDateInput + ":00Z").toISOString();
+      await Promise.all([
+        setMintPrices(wl, pub),
+        setMintDate(dateIso),
+      ]);
+      setMintConfig((prev) => ({ ...prev, wlPriceEth: wl, publicPriceEth: pub, mintDateIso: dateIso }));
+      showToast("Mint config saved ✓", true);
+    } catch {
+      showToast("Failed to save config", false);
+    }
+    setMintSaving(false);
+  };
+
+  const updateMintStatus = async (status: MintConfig["mintStatus"]) => {
+    setMintConfig((prev) => ({ ...prev, mintStatus: status }));
+    await setMintStatus(status);
+    showToast(
+      status === "closed" ? "Mint closed" :
+      status === "whitelist" ? "Mint open for WL only" :
+      "Mint open to public",
+      true
+    );
+  };
 
   useEffect(() => { if (isCreator) loadData(); }, [isCreator, loadData]);
 
@@ -275,6 +330,7 @@ export default function AdminPanel() {
           { id: "send", label: "Send" },
           { id: "rewards", label: "History" },
           { id: "whitelist", label: `WL (${whitelist.length})` },
+          { id: "nft", label: "💎 NFT Mint" },
         ] as { id: Tab; label: string }[]).map((t) => (
           <button
             key={t.id}
@@ -691,6 +747,204 @@ export default function AdminPanel() {
             ))}
           </div>
         )}
+        {/* ── NFT Mint Control ── */}
+        {tab === "nft" && (
+          <div className="space-y-5">
+
+            {/* Mint status toggle */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-4">MINT STATUS</div>
+              <div className="flex flex-col gap-2">
+                {([
+                  { status: "closed" as const, label: "🔒 Closed", desc: "No one can mint", color: "#ff4d6d" },
+                  { status: "whitelist" as const, label: "⭐ Whitelist Only", desc: "Only WL wallets can mint", color: "#a78bfa" },
+                  { status: "public" as const, label: "🌐 Public Open", desc: "Everyone can mint", color: "#00c878" },
+                ]).map((opt) => (
+                  <button
+                    key={opt.status}
+                    onClick={() => updateMintStatus(opt.status)}
+                    className="flex items-center gap-3 px-4 py-3.5 rounded-xl text-left transition-all active:scale-95"
+                    style={{
+                      backgroundColor: mintConfig.mintStatus === opt.status ? `${opt.color}15` : "#0a0a0a",
+                      border: mintConfig.mintStatus === opt.status ? `2px solid ${opt.color}60` : "1.5px solid #1e1e1e",
+                    }}
+                  >
+                    <div
+                      className="w-4 h-4 rounded-full shrink-0 flex items-center justify-center"
+                      style={{
+                        border: `2px solid ${opt.color}`,
+                        backgroundColor: mintConfig.mintStatus === opt.status ? opt.color : "transparent",
+                      }}
+                    />
+                    <div className="flex-1">
+                      <div className="font-bold text-sm" style={{ color: mintConfig.mintStatus === opt.status ? opt.color : "#888" }}>
+                        {opt.label}
+                      </div>
+                      <div className="text-gray-600 text-xs mt-0.5">{opt.desc}</div>
+                    </div>
+                    {mintConfig.mintStatus === opt.status && (
+                      <div className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ backgroundColor: `${opt.color}20`, color: opt.color }}>
+                        ACTIVE
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Mint date control */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-4">MINT DATE</div>
+              <div className="space-y-3">
+                <div>
+                  <div className="text-gray-500 text-xs mb-1.5">Countdown target date & time (UTC)</div>
+                  <input
+                    type="datetime-local"
+                    value={mintDateInput}
+                    onChange={(e) => setMintDateInput(e.target.value)}
+                    className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm outline-none"
+                    style={{ colorScheme: "dark" }}
+                  />
+                </div>
+                <div className="text-gray-600 text-xs">
+                  Current: {new Date(mintConfig.mintDateIso).toLocaleDateString("en-US", {
+                    month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC"
+                  })} UTC
+                </div>
+
+                {/* Quick presets */}
+                <div className="text-gray-500 text-xs mb-1">Quick presets</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: "+7 days", days: 7 },
+                    { label: "+14 days", days: 14 },
+                    { label: "+30 days", days: 30 },
+                  ].map((p) => (
+                    <button
+                      key={p.days}
+                      onClick={() => {
+                        const d = new Date();
+                        d.setDate(d.getDate() + p.days);
+                        d.setHours(18, 0, 0, 0);
+                        setMintDateInput(d.toISOString().slice(0, 16));
+                      }}
+                      className="py-2 rounded-xl text-xs font-semibold transition-all active:scale-95"
+                      style={{ backgroundColor: "#0a0a0a", border: "1px solid #2a2a2a", color: "#888" }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Mint price control */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-4">MINT PRICES (ETH)</div>
+              <div className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="text-gray-400 text-sm font-medium">⭐ Whitelist Price</div>
+                    <div className="text-gray-600 text-xs">~${(parseFloat(wlPriceInput || "0") * 3000).toFixed(2)}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      value={wlPriceInput}
+                      onChange={(e) => setWlPriceInput(e.target.value)}
+                      className="flex-1 bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm outline-none font-mono"
+                      placeholder="0.0005"
+                    />
+                    <span className="flex items-center text-gray-500 text-sm font-mono pr-1">ETH</span>
+                  </div>
+                  <div className="flex gap-1.5 mt-2">
+                    {[0.0001, 0.0005, 0.001, 0.002].map((v) => (
+                      <button key={v} onClick={() => setWlPriceInput(v.toString())}
+                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                        style={{
+                          backgroundColor: wlPriceInput === v.toString() ? "#a78bfa20" : "#0a0a0a",
+                          border: wlPriceInput === v.toString() ? "1px solid #a78bfa50" : "1px solid #222",
+                          color: wlPriceInput === v.toString() ? "#a78bfa" : "#555",
+                        }}>
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="text-gray-400 text-sm font-medium">🌐 Public Price</div>
+                    <div className="text-gray-600 text-xs">~${(parseFloat(pubPriceInput || "0") * 3000).toFixed(2)}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      value={pubPriceInput}
+                      onChange={(e) => setPubPriceInput(e.target.value)}
+                      className="flex-1 bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm outline-none font-mono"
+                      placeholder="0.002"
+                    />
+                    <span className="flex items-center text-gray-500 text-sm font-mono pr-1">ETH</span>
+                  </div>
+                  <div className="flex gap-1.5 mt-2">
+                    {[0.001, 0.002, 0.005, 0.01].map((v) => (
+                      <button key={v} onClick={() => setPubPriceInput(v.toString())}
+                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                        style={{
+                          backgroundColor: pubPriceInput === v.toString() ? "#00c87820" : "#0a0a0a",
+                          border: pubPriceInput === v.toString() ? "1px solid #00c87850" : "1px solid #222",
+                          color: pubPriceInput === v.toString() ? "#00c878" : "#555",
+                        }}>
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Save button */}
+            <button
+              onClick={saveMintConfig}
+              disabled={mintSaving}
+              className="w-full py-4 rounded-2xl font-black text-base transition-all active:scale-95"
+              style={{
+                background: mintSaving ? "#1a1a1a" : "linear-gradient(135deg, #a78bfa, #7c3aed)",
+                color: mintSaving ? "#444" : "#fff",
+                border: "none",
+                boxShadow: mintSaving ? "none" : "0 4px 20px #a78bfa40",
+                opacity: mintSaving ? 0.7 : 1,
+              }}
+            >
+              {mintSaving ? "Saving..." : "💾 Save Mint Config"}
+            </button>
+
+            {/* Current config summary */}
+            <div className="rounded-2xl p-4" style={{ backgroundColor: "#0a0a0a", border: "1px solid #1a1a1a" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-600 mb-3">LIVE CONFIG SUMMARY</div>
+              <div className="space-y-2 text-xs">
+                {[
+                  { label: "Status", value: mintConfig.mintStatus.toUpperCase(), color: mintConfig.mintStatus === "closed" ? "#ff4d6d" : mintConfig.mintStatus === "whitelist" ? "#a78bfa" : "#00c878" },
+                  { label: "WL Price", value: `${mintConfig.wlPriceEth} ETH`, color: "#888" },
+                  { label: "Public Price", value: `${mintConfig.publicPriceEth} ETH`, color: "#888" },
+                  { label: "Mint Date", value: new Date(mintConfig.mintDateIso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), color: "#888" },
+                ].map((item) => (
+                  <div key={item.label} className="flex justify-between">
+                    <span className="text-gray-600">{item.label}</span>
+                    <span className="font-bold" style={{ color: item.color }}>{item.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+        )}
+
       </div>
     </div>
   );

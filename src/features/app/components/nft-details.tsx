@@ -3,21 +3,25 @@
 import { useEffect, useState } from "react";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import { getWhitelistStatus } from "@/db/actions/whitelist-actions";
+import { getMintConfig, type MintConfig } from "@/db/actions/mint-config-actions";
 
-// Mint date: 15 days from April 4, 2026
-const MINT_DATE = new Date("2026-04-19T18:00:00Z");
-
-const WL_PRICE_ETH = 0.0005;
-const PUBLIC_PRICE_ETH = 0.002;
 const TOTAL_SUPPLY = 1000;
 const MAX_PER_WALLET = 5;
 
-function useCountdown(target: Date) {
+const DEFAULT_CONFIG: MintConfig = {
+  mintStatus: "closed",
+  wlPriceEth: 0.0005,
+  publicPriceEth: 0.002,
+  mintDateIso: "2026-04-19T18:00:00Z",
+};
+
+function useCountdown(isoDate: string) {
+  const target = new Date(isoDate);
   const [diff, setDiff] = useState(target.getTime() - Date.now());
   useEffect(() => {
-    const id = setInterval(() => setDiff(target.getTime() - Date.now()), 1000);
+    const id = setInterval(() => setDiff(new Date(isoDate).getTime() - Date.now()), 1000);
     return () => clearInterval(id);
-  }, [target]);
+  }, [isoDate]);
   const total = Math.max(0, diff);
   const days = Math.floor(total / 86_400_000);
   const hours = Math.floor((total % 86_400_000) / 3_600_000);
@@ -121,9 +125,14 @@ function NftArtPreview() {
 
 export function NftDetails() {
   const { data: user } = useFarcasterUser();
-  const countdown = useCountdown(MINT_DATE);
+  const [config, setConfig] = useState<MintConfig>(DEFAULT_CONFIG);
+  const countdown = useCountdown(config.mintDateIso);
   const [isWL, setIsWL] = useState(false);
   const [wlLoading, setWlLoading] = useState(true);
+
+  useEffect(() => {
+    getMintConfig().then(setConfig);
+  }, []);
 
   useEffect(() => {
     if (!user?.fid) { setWlLoading(false); return; }
@@ -132,6 +141,10 @@ export function NftDetails() {
       setWlLoading(false);
     });
   }, [user?.fid]);
+
+  const mintOpen = config.mintStatus !== "closed";
+  const wlOnly = config.mintStatus === "whitelist";
+  const canMint = mintOpen && (!wlOnly || isWL);
 
   return (
     <div className="px-4 pb-8 space-y-4 pt-1">
@@ -149,34 +162,70 @@ export function NftDetails() {
         </div>
       </div>
 
-      {/* Mint countdown */}
-      <div
-        className="rounded-2xl p-4"
-        style={{
-          background: "#0d1a1a",
-          border: "1.5px solid #1e3535",
-        }}
-      >
-        <div className="text-xs font-bold tracking-widest text-gray-600 mb-3">MINT OPENS IN</div>
-        {countdown.live ? (
-          <div className="flex justify-between gap-2">
-            <CountdownBlock value={countdown.days} label="DAYS" />
-            <CountdownBlock value={countdown.hours} label="HRS" />
-            <CountdownBlock value={countdown.mins} label="MIN" />
-            <CountdownBlock value={countdown.secs} label="SEC" />
+      {/* Mint status / countdown */}
+      {mintOpen ? (
+        /* Mint is OPEN — show status + mint button */
+        <div
+          className="rounded-2xl p-4 space-y-3"
+          style={{ background: "#0d2020", border: "1.5px solid #2a5a4a" }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-bold tracking-widest text-gray-500">MINT STATUS</div>
+            <div
+              className="px-2.5 py-1 rounded-lg text-xs font-bold"
+              style={{ backgroundColor: "#00c87820", border: "1px solid #00c87860", color: "#00c878" }}
+            >
+              {wlOnly ? "⭐ WL Only" : "🌐 Public Open"}
+            </div>
           </div>
-        ) : (
-          <div
-            className="text-center py-3 rounded-xl font-bold text-lg"
-            style={{ color: "#7dd3d0", backgroundColor: "#0d2a2a" }}
-          >
-            🚀 Mint is LIVE!
-          </div>
-        )}
-        <div className="text-center text-gray-600 text-xs mt-3">
-          {MINT_DATE.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })} · 6:00 PM UTC
+          {wlOnly && !isWL && (
+            <div className="text-xs text-gray-500 text-center py-1">
+              Mint is open for whitelisted wallets only. Complete tasks in Earn tab to get WL.
+            </div>
+          )}
+          {canMint && (
+            <button
+              className="w-full py-4 rounded-2xl font-black text-base transition-all active:scale-95"
+              style={{
+                background: "linear-gradient(135deg, #0d7a6a, #0a5a4a)",
+                border: "1.5px solid #2a9a7a",
+                color: "#fff",
+                boxShadow: "0 4px 20px #00c87830",
+              }}
+            >
+              🔮 Mint Now · {isWL ? config.wlPriceEth : config.publicPriceEth} ETH
+            </button>
+          )}
         </div>
-      </div>
+      ) : (
+        /* Mint is CLOSED — show countdown */
+        <div
+          className="rounded-2xl p-4"
+          style={{ background: "#0d1a1a", border: "1.5px solid #1e3535" }}
+        >
+          <div className="text-xs font-bold tracking-widest text-gray-600 mb-3">MINT OPENS IN</div>
+          {countdown.live ? (
+            <div className="flex justify-between gap-2">
+              <CountdownBlock value={countdown.days} label="DAYS" />
+              <CountdownBlock value={countdown.hours} label="HRS" />
+              <CountdownBlock value={countdown.mins} label="MIN" />
+              <CountdownBlock value={countdown.secs} label="SEC" />
+            </div>
+          ) : (
+            <div className="text-center py-3 rounded-xl font-bold text-base text-gray-400"
+              style={{ backgroundColor: "#141414" }}>
+              Awaiting creator to open mint
+            </div>
+          )}
+          <div className="text-center text-gray-600 text-xs mt-3">
+            {new Date(config.mintDateIso).toLocaleDateString("en-US", {
+              month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+            })} · {new Date(config.mintDateIso).toLocaleTimeString("en-US", {
+              hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short",
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Mint pricing */}
       <div
@@ -209,9 +258,9 @@ export function NftDetails() {
             </div>
             <div className="text-right">
               <div className="text-base font-black text-white">
-                {WL_PRICE_ETH} ETH
+                {config.wlPriceEth} ETH
               </div>
-              <div className="text-gray-600 text-xs">~$1.50</div>
+              <div className="text-gray-600 text-xs">~${(config.wlPriceEth * 3000).toFixed(2)}</div>
             </div>
           </div>
 
@@ -231,9 +280,9 @@ export function NftDetails() {
             </div>
             <div className="text-right">
               <div className="text-base font-black" style={{ color: "#9ca3af" }}>
-                {PUBLIC_PRICE_ETH} ETH
+                {config.publicPriceEth} ETH
               </div>
-              <div className="text-gray-600 text-xs">~$6.00</div>
+              <div className="text-gray-600 text-xs">~${(config.publicPriceEth * 3000).toFixed(2)}</div>
             </div>
           </div>
         </div>
@@ -343,7 +392,7 @@ export function NftDetails() {
             </div>
             <div className="text-xs mt-0.5" style={{ color: isWL ? "#4a8a88" : "#444" }}>
               {isWL
-                ? `Mint at ${WL_PRICE_ETH} ETH — save ${(PUBLIC_PRICE_ETH - WL_PRICE_ETH).toFixed(4)} ETH vs public`
+                ? `Mint at ${config.wlPriceEth} ETH — save ${(config.publicPriceEth - config.wlPriceEth).toFixed(4)} ETH vs public`
                 : "Complete tasks in the Earn tab to get whitelisted"}
             </div>
           </div>
