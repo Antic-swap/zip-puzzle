@@ -221,6 +221,18 @@
   opacity: 0.6;
 }
 
+/* Hint pulse animation */
+@keyframes hintPulse {
+  from {
+    box-shadow: 0 0 8px #ffffff50, 0 0 16px #00f5a030;
+    border-color: #ffffff50;
+  }
+  to {
+    box-shadow: 0 0 20px #ffffffa0, 0 0 40px #00f5a080;
+    border-color: #ffffffff;
+  }
+}
+
 /* Animation for sketch elements */
 @keyframes sketch-draw {
   from {

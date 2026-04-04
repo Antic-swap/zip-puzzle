@@ -39,7 +39,7 @@ function Countdown() {
 }
 
 export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
-  const { path, pathSet, phase, moves, elapsedMs, reset, undo, startDrag, continueDrag, endDrag } =
+  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const solvedCalled = useRef(false);
   const diffColor = DIFFICULTY_COLORS[level.difficulty];
@@ -134,6 +134,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
             level={level}
             path={path}
             pathSet={pathSet}
+            hintCell={hintCell}
             onCellPointerDown={handleCellPointerDown}
             onCellPointerEnter={handleCellPointerEnter}
             onPointerUp={endDrag}
@@ -144,7 +145,7 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
       {/* Bottom controls */}
       <div className="px-5 pb-6 pt-2">
         {phase !== "solved" ? (
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <button
               className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
               onClick={undo}
@@ -152,6 +153,18 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
               style={{ opacity: path.length === 0 ? 0.4 : 1 }}
             >
               ↩ Undo
+            </button>
+            <button
+              className="flex-1 py-4 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
+              onClick={requestHint}
+              style={{
+                backgroundColor: hintCell ? "#ffffff12" : "#141414",
+                border: hintCell ? "1.5px solid #ffffff50" : "1.5px solid #222",
+                color: hintCell ? "#ffffff" : "#9ca3af",
+                boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
+              }}
+            >
+              ✦ Hint{hintCount > 0 ? ` (${hintCount})` : ""}
             </button>
             <button
               className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"

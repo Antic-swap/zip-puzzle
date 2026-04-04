@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Cell, GameState, PuzzleLevel, DotCell } from "./types";
+import type { Cell, PuzzleLevel, DotCell } from "./types";
+import { getHintCell } from "./solver";
 
 function cellKey(cell: Cell) {
   return `${cell.row},${cell.col}`;
@@ -44,16 +45,24 @@ export function useZipGame(level: PuzzleLevel) {
   const [phase, setPhase] = useState<"idle" | "playing" | "solved">("idle");
   const [moves, setMoves] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [hintCell, setHintCell] = useState<Cell | null>(null);
+  const [hintCount, setHintCount] = useState(0);
 
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDraggingRef = useRef(false);
-  // Use ref to avoid stale closure in tryAddCell
   const phaseRef = useRef<"idle" | "playing" | "solved">("idle");
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Keep latest path in a ref so hint callback can read it without stale closure
+  const pathRef = useRef<Cell[]>([]);
 
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+
+  useEffect(() => {
+    pathRef.current = path;
+  }, [path]);
 
   // Timer
   useEffect(() => {
@@ -77,9 +86,18 @@ export function useZipGame(level: PuzzleLevel) {
     phaseRef.current = "idle";
     setMoves(0);
     setElapsedMs(0);
+    setHintCell(null);
+    setHintCount(0);
     startTimeRef.current = null;
     isDraggingRef.current = false;
+    pathRef.current = [];
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
   }, [level.id]);
+
+  const clearHint = useCallback(() => {
+    setHintCell(null);
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+  }, []);
 
   const reset = useCallback(() => {
     setPath([]);
@@ -87,19 +105,42 @@ export function useZipGame(level: PuzzleLevel) {
     phaseRef.current = "idle";
     setMoves(0);
     setElapsedMs(0);
+    setHintCell(null);
     startTimeRef.current = null;
     isDraggingRef.current = false;
+    pathRef.current = [];
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
   }, []);
 
   const undo = useCallback(() => {
+    clearHint();
     setPath((prev) => {
       if (prev.length <= 1) return [];
       return prev.slice(0, -1);
     });
-  }, []);
+  }, [clearHint]);
+
+  const requestHint = useCallback(() => {
+    clearHint();
+    // Run solver on latest path
+    const current = pathRef.current;
+    const next = getHintCell(current, level);
+    if (!next) return;
+
+    setHintCell(next);
+    setHintCount((c) => c + 1);
+
+    // Auto-dismiss after 2.5s
+    hintTimerRef.current = setTimeout(() => {
+      setHintCell(null);
+    }, 2500);
+  }, [level, clearHint]);
 
   const tryAddCell = useCallback(
     (cell: Cell) => {
+      // Clear hint when player moves
+      clearHint();
+
       setPath((prev) => {
         const { dots, gridSize } = level;
         const dotsSorted = [...dots].sort((a, b) => a.number - b.number);
@@ -107,7 +148,6 @@ export function useZipGame(level: PuzzleLevel) {
         if (prev.length === 0) {
           const dot = getDotAtCell(dots, cell);
           if (!dot || dot.number !== dotsSorted[0].number) return prev;
-          // Start playing
           if (phaseRef.current === "idle") {
             setPhase("playing");
             phaseRef.current = "playing";
@@ -161,7 +201,7 @@ export function useZipGame(level: PuzzleLevel) {
         return newPath;
       });
     },
-    [level]
+    [level, clearHint]
   );
 
   const startDrag = useCallback(
@@ -192,11 +232,13 @@ export function useZipGame(level: PuzzleLevel) {
     phase,
     moves,
     elapsedMs,
+    hintCell,
+    hintCount,
     reset,
     undo,
+    requestHint,
     startDrag,
     continueDrag,
     endDrag,
-    tryAddCell,
   };
 }
