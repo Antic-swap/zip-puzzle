@@ -30,8 +30,8 @@ import {
 } from "@/db/actions/token-info-defaults";
 import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
-import { getAllDailyPuzzles, getTodayKey, getDailyPuzzle } from "@/features/app/daily-puzzle";
-import type { Cell, PuzzleLevel } from "@/features/app/types";
+import { getPuzzleHistory, type CustomPuzzle } from "@/db/actions/custom-puzzle-actions";
+import { PuzzleBuilder } from "@/features/app/components/puzzle-builder";
 
 type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft" | "zip" | "puzzles";
 
@@ -96,6 +96,7 @@ export default function AdminPanel() {
   const [whitelist, setWhitelist] = useState<{fid:number;username:string;displayName:string;qualifiedAt:Date|null;status:string}[]>([]);
   const [zipActive, setZipActive] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [puzzleHistory, setPuzzleHistory] = useState<CustomPuzzle[]>([]);
   const [sending, setSending] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
 
@@ -142,14 +143,16 @@ export default function AdminPanel() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [wb, pb, rb, zipStatus, wl, mc] = await Promise.all([
+    const [wb, pb, rb, zipStatus, wl, mc, ph] = await Promise.all([
       getWeeklyLeaderboard(weekKey, 20),
       getAllPlayers(100),
       getRewardHistory(50),
       isZipDistributionActive(),
       getWhitelistEntries(200),
       getMintConfig(),
+      getPuzzleHistory(30),
     ]);
+    setPuzzleHistory(ph);
     setWeeklyRows(wb as WeeklyRow[]);
     setPlayers(pb as Player[]);
     setRewards(rb as RewardRow[]);
@@ -1148,7 +1151,11 @@ export default function AdminPanel() {
 
         {/* ── Puzzles ── */}
         {tab === "puzzles" && (
-          <PuzzlesTab />
+          <PuzzleBuilder
+            history={puzzleHistory}
+            onPublished={loadData}
+            showToast={showToast}
+          />
         )}
 
       </div>
@@ -1156,157 +1163,3 @@ export default function AdminPanel() {
   );
 }
 
-// ── Puzzles Tab Component ──────────────────────────────────────────────────────
-
-const NEON_COLORS = [
-  "#00f5a0","#f5a623","#ff4d6d","#a78bfa","#38bdf8","#fbbf24","#34d399","#fb7185",
-];
-
-function MiniGrid({ puzzle, solution }: { puzzle: PuzzleLevel & { solution: Cell[] }; solution: Cell[] }) {
-  const [revealed, setRevealed] = useState(false);
-
-  const dotMap = new Map(puzzle.dots.map((d) => [`${d.row},${d.col}`, d.number]));
-  const pathSet = revealed ? new Set(solution.map((c) => `${c.row},${c.col}`)) : new Set<string>();
-
-  const getColor = (r: number, c: number) => {
-    if (!revealed) return null;
-    const idx = solution.findIndex((s) => s.row === r && s.col === c);
-    if (idx === -1) return null;
-    // Find which segment color — based on dot number encountered so far
-    const dots = [...puzzle.dots].sort((a, b) => a.number - b.number);
-    let seg = 0;
-    for (let i = 0; i <= idx; i++) {
-      const cell = solution[i];
-      const num = dotMap.get(`${cell.row},${cell.col}`);
-      if (num !== undefined) seg = num - 1;
-    }
-    return NEON_COLORS[seg % NEON_COLORS.length];
-  };
-
-  return (
-    <div>
-      <div
-        className="select-none"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(7, 1fr)",
-          gap: 2,
-          width: "100%",
-        }}
-      >
-        {Array.from({ length: 7 }, (_, r) =>
-          Array.from({ length: 7 }, (_, c) => {
-            const dotNum = dotMap.get(`${r},${c}`);
-            const inPath = pathSet.has(`${r},${c}`);
-            const color = getColor(r, c);
-            return (
-              <div
-                key={`${r}-${c}`}
-                style={{
-                  aspectRatio: "1",
-                  borderRadius: 3,
-                  backgroundColor: inPath ? `${color}25` : "#1a1a1a",
-                  border: `1px solid ${inPath ? `${color}50` : "#2a2a2a"}`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 8,
-                  fontWeight: "bold",
-                  color: "#000",
-                  position: "relative",
-                }}
-              >
-                {dotNum != null && (
-                  <div
-                    style={{
-                      width: "70%",
-                      height: "70%",
-                      borderRadius: "50%",
-                      backgroundColor: NEON_COLORS[(dotNum - 1) % NEON_COLORS.length],
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 7,
-                      fontWeight: "bold",
-                      color: "#000",
-                    }}
-                  >
-                    {dotNum}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
-      <button
-        onClick={() => setRevealed((v) => !v)}
-        className="mt-2 w-full py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95"
-        style={{
-          backgroundColor: revealed ? "#00f5a020" : "#141414",
-          border: revealed ? "1px solid #00f5a050" : "1px solid #2a2a2a",
-          color: revealed ? "#00f5a0" : "#666",
-        }}
-      >
-        {revealed ? "Hide Solution" : "Show Solution"}
-      </button>
-    </div>
-  );
-}
-
-function PuzzlesTab() {
-  const allPuzzles = getAllDailyPuzzles();
-  const todayPuzzle = getDailyPuzzle();
-  const todayBaseId = todayPuzzle.id.replace(`daily-${getTodayKey()}`, "").replace("daily-", "");
-  // Find today's puzzle in pool by matching name
-  const todayName = todayPuzzle.name;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between mb-1">
-        <div className="text-xs font-bold tracking-widest text-gray-500">ALL 14 DAILY PUZZLES</div>
-        <div
-          className="text-xs px-2 py-1 rounded-lg font-bold"
-          style={{ backgroundColor: "#00f5a020", color: "#00f5a0", border: "1px solid #00f5a040" }}
-        >
-          Today: {todayName}
-        </div>
-      </div>
-      <div className="text-gray-600 text-xs mb-3">
-        Each puzzle has a verified Hamiltonian path solution. Tap "Show Solution" to reveal the full path.
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {allPuzzles.map((puzzle) => {
-          const isToday = puzzle.name === todayName;
-          return (
-            <div
-              key={puzzle.id}
-              className="rounded-2xl p-3"
-              style={{
-                backgroundColor: isToday ? "#00f5a008" : "#141414",
-                border: isToday ? "1.5px solid #00f5a040" : "1.5px solid #1e1e1e",
-              }}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-white text-xs font-bold">{puzzle.name}</div>
-                {isToday && (
-                  <div
-                    className="text-xs px-1.5 py-0.5 rounded font-bold"
-                    style={{ backgroundColor: "#00f5a020", color: "#00f5a0", fontSize: 9 }}
-                  >
-                    TODAY
-                  </div>
-                )}
-              </div>
-              <div className="text-gray-600 text-xs mb-2">
-                {puzzle.dots.length} dots · {puzzle.gridSize}×{puzzle.gridSize}
-              </div>
-              <MiniGrid puzzle={puzzle} solution={puzzle.solution} />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

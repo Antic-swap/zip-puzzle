@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { PuzzleLevel } from "../types";
-import { getDailyPuzzle, formatDateKey, msUntilNextPuzzle } from "../daily-puzzle";
+import { getDailyPuzzle, formatDateKey, msUntilNextPuzzle, getTodayKey } from "../daily-puzzle";
+import { getActivePuzzle } from "@/db/actions/custom-puzzle-actions";
 import { DIFFICULTY_COLORS } from "../levels";
 
 interface DailyCardProps {
@@ -28,7 +29,29 @@ function useCountdown() {
 }
 
 export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak, onViewLeaderboard }: DailyCardProps) {
-  const daily = getDailyPuzzle();
+  // Start with the static fallback puzzle, then try to load the live custom one from DB
+  const fallback = getDailyPuzzle();
+  const [daily, setDaily] = useState<PuzzleLevel & { dateKey: string }>(fallback);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    getActivePuzzle().then((active) => {
+      if (active) {
+        // Convert CustomPuzzle to PuzzleLevel shape
+        const dateKey = getTodayKey();
+        setDaily({
+          id: `daily-${dateKey}`,
+          name: active.name,
+          difficulty: "HARD",
+          gridSize: active.gridSize,
+          dots: active.dots,
+          dateKey,
+        });
+      }
+      setLoaded(true);
+    });
+  }, []);
+
   const diffColor = DIFFICULTY_COLORS[daily.difficulty];
   const countdown = useCountdown();
 
@@ -45,6 +68,16 @@ export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak, o
       ? "⚡"
       : "✦";
 
+  // Show skeleton while loading from DB
+  if (!loaded) {
+    return (
+      <div
+        className="mx-4 mb-5 rounded-2xl p-5 animate-pulse"
+        style={{ backgroundColor: "#141414", border: "1.5px solid #222", height: 120 }}
+      />
+    );
+  }
+
   if (isSolvedToday) {
     return (
       <div
@@ -58,7 +91,7 @@ export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak, o
         <div className="flex items-start justify-between mb-3">
           <div>
             <div className="text-xs font-bold tracking-widest text-[#00f5a0] mb-0.5">DAILY PUZZLE</div>
-            <div className="text-white font-bold text-base">{formatDateKey(daily.dateKey)}</div>
+            <div className="text-white font-bold text-base">{daily.name}</div>
           </div>
           {playerStreak && (
             <div
@@ -126,14 +159,13 @@ export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak, o
             >
               DAILY PUZZLE
             </div>
-            <div className="text-white font-bold text-base">{formatDateKey(daily.dateKey)}</div>
+            <div className="text-white font-bold text-base">{daily.name}</div>
             <div className="text-gray-500 text-xs mt-0.5">
               {daily.gridSize}×{daily.gridSize} · {daily.dots.length} dots ·{" "}
               <span style={{ color: diffColor }}>{daily.difficulty}</span>
             </div>
           </div>
 
-          {/* Streak badge or lightning bolt */}
           {playerStreak ? (
             <div
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-bold"

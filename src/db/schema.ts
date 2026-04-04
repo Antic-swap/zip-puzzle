@@ -95,3 +95,14 @@ export const appConfig = pgTable("app_config", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** Creator-published custom puzzles — one row per published puzzle */
+export const customPuzzles = pgTable("custom_puzzles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  gridSize: integer("grid_size").notNull().default(7),
+  dotsJson: text("dots_json").notNull(),   // JSON: [{row,col,number}]
+  isActive: boolean("is_active").notNull().default(false),
+  publishedAt: timestamp("published_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
