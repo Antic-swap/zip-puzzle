@@ -8,13 +8,14 @@ import { DIFFICULTY_COLORS } from "../levels";
 interface DailyCardProps {
   onPlay: (level: PuzzleLevel & { dateKey: string }) => void;
   completedIds: Set<string>;
+  isSolvedToday: boolean;
+  playerStreak: { current: number; best: number } | null;
 }
 
-function useCountdown(targetMs: number) {
-  const [remaining, setRemaining] = useState(targetMs);
+function useCountdown() {
+  const [remaining, setRemaining] = useState(msUntilNextPuzzle());
   useEffect(() => {
-    const tick = () => setRemaining(msUntilNextPuzzle());
-    const id = setInterval(tick, 1000);
+    const id = setInterval(() => setRemaining(msUntilNextPuzzle()), 1000);
     return () => clearInterval(id);
   }, []);
   const total = Math.max(0, remaining);
@@ -24,38 +25,62 @@ function useCountdown(targetMs: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function DailyCard({ onPlay, completedIds }: DailyCardProps) {
+export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak }: DailyCardProps) {
   const daily = getDailyPuzzle();
-  const isSolved = completedIds.has(daily.id);
-  const countdown = useCountdown(msUntilNextPuzzle());
   const diffColor = DIFFICULTY_COLORS[daily.difficulty];
+  const countdown = useCountdown();
 
-  if (isSolved) {
+  const streakColor =
+    playerStreak && playerStreak.current >= 7
+      ? "#f5a623"
+      : playerStreak && playerStreak.current >= 3
+      ? "#ff4d6d"
+      : "#00f5a0";
+  const streakIcon =
+    playerStreak && playerStreak.current >= 7
+      ? "🔥"
+      : playerStreak && playerStreak.current >= 3
+      ? "⚡"
+      : "✦";
+
+  if (isSolvedToday) {
     return (
       <div
         className="mx-4 mb-5 rounded-2xl p-5"
         style={{
-          background: `linear-gradient(135deg, #00f5a012, #00f5a006)`,
+          background: "linear-gradient(135deg, #00f5a012, #00f5a006)",
           border: "1.5px solid #00f5a040",
           boxShadow: "0 0 24px #00f5a010",
         }}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-start justify-between mb-3">
           <div>
-            <div className="text-xs font-bold tracking-widest text-[#00f5a0] mb-0.5">
-              DAILY PUZZLE
-            </div>
+            <div className="text-xs font-bold tracking-widest text-[#00f5a0] mb-0.5">DAILY PUZZLE</div>
             <div className="text-white font-bold text-base">{formatDateKey(daily.dateKey)}</div>
           </div>
-          <div className="text-3xl">⚡</div>
+          {playerStreak && (
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-bold"
+              style={{ backgroundColor: `${streakColor}18`, border: `1px solid ${streakColor}40`, color: streakColor }}
+            >
+              {streakIcon} {playerStreak.current}
+              <span className="font-normal text-xs opacity-70">
+                {playerStreak.current === 1 ? "day" : "days"}
+              </span>
+            </div>
+          )}
         </div>
+
         <div
           className="flex items-center gap-2 py-2 px-3 rounded-xl mb-3"
           style={{ backgroundColor: "#00f5a018", border: "1px solid #00f5a030" }}
         >
           <span className="text-[#00f5a0] font-bold text-sm">✓ Solved!</span>
-          <span className="text-gray-500 text-xs">Great work today</span>
+          {playerStreak && playerStreak.best > 1 && (
+            <span className="text-gray-500 text-xs ml-auto">Best: {playerStreak.best} days</span>
+          )}
         </div>
+
         <div className="flex items-center justify-between">
           <span className="text-gray-500 text-xs">Next puzzle in</span>
           <span className="font-mono text-sm text-gray-300 font-bold">{countdown}</span>
@@ -67,17 +92,17 @@ export function DailyCard({ onPlay, completedIds }: DailyCardProps) {
   return (
     <button
       onClick={() => onPlay(daily)}
-      className="w-full mx-0 mb-5 text-left active:scale-[0.98] transition-transform"
+      className="w-full text-left active:scale-[0.98] transition-transform"
     >
       <div
-        className="mx-4 rounded-2xl p-5"
+        className="mx-4 mb-5 rounded-2xl p-5"
         style={{
           background: `linear-gradient(135deg, ${diffColor}18, ${diffColor}06)`,
           border: `1.5px solid ${diffColor}50`,
           boxShadow: `0 0 28px ${diffColor}15`,
         }}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-start justify-between mb-3">
           <div>
             <div
               className="text-xs font-bold tracking-widest mb-0.5"
@@ -91,17 +116,29 @@ export function DailyCard({ onPlay, completedIds }: DailyCardProps) {
               <span style={{ color: diffColor }}>{daily.difficulty}</span>
             </div>
           </div>
-          <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black"
-            style={{
-              background: `linear-gradient(135deg, ${diffColor}30, ${diffColor}10)`,
-              border: `1.5px solid ${diffColor}40`,
-              color: diffColor,
-              textShadow: `0 0 12px ${diffColor}`,
-            }}
-          >
-            ⚡
-          </div>
+
+          {/* Streak badge or lightning bolt */}
+          {playerStreak ? (
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-bold"
+              style={{ backgroundColor: `${streakColor}18`, border: `1px solid ${streakColor}40`, color: streakColor }}
+            >
+              {streakIcon} {playerStreak.current}
+              <span className="font-normal text-xs opacity-70">
+                {playerStreak.current === 1 ? "day" : "days"}
+              </span>
+            </div>
+          ) : (
+            <div
+              className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl"
+              style={{
+                background: `linear-gradient(135deg, ${diffColor}30, ${diffColor}10)`,
+                border: `1.5px solid ${diffColor}40`,
+              }}
+            >
+              ⚡
+            </div>
+          )}
         </div>
 
         <div
