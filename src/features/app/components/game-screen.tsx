@@ -54,7 +54,7 @@ function Countdown() {
 }
 
 export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initialLeaderboard }: GameScreenProps) {
-  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, hintCooldown, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
+  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, hintCooldown, hintMessage, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const { data: user } = useFarcasterUser();
   const solvedCalled = useRef(false);
@@ -203,6 +203,20 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
           <div className="text-white font-mono font-bold text-sm">{moves}</div>
         </div>
       </div>
+
+      {/* Hint message toast */}
+      {hintMessage && (
+        <div
+          className="mx-5 mb-2 py-2.5 px-4 rounded-xl text-sm font-bold text-center shrink-0"
+          style={{
+            backgroundColor: "#ff4d6d18",
+            border: "1.5px solid #ff4d6d50",
+            color: "#ff4d6d",
+          }}
+        >
+          {hintMessage}
+        </div>
+      )}
 
       {/* Main area: grid OR leaderboard — takes all remaining space */}
       <div className="flex-1 overflow-y-auto min-h-0">

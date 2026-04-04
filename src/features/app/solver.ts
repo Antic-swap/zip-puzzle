@@ -4,13 +4,6 @@ function cellsEqual(a: Cell, b: Cell) {
   return a.row === b.row && a.col === b.col;
 }
 
-function isAdjacent(a: Cell, b: Cell) {
-  return (
-    (Math.abs(a.row - b.row) === 1 && a.col === b.col) ||
-    (Math.abs(a.col - b.col) === 1 && a.row === b.row)
-  );
-}
-
 function getDotAtCell(dots: DotCell[], cell: Cell): DotCell | null {
   return dots.find((d) => cellsEqual(d, cell)) ?? null;
 }
@@ -27,14 +20,7 @@ function getNeighbors(cell: Cell, gridSize: number): Cell[] {
     .filter((c) => c.row >= 0 && c.row < gridSize && c.col >= 0 && c.col < gridSize);
 }
 
-/**
- * Count reachable cells from `start` excluding `visited` cells (flood fill).
- */
-function countReachable(
-  start: Cell,
-  visited: Set<string>,
-  gridSize: number
-): number {
+function countReachable(start: Cell, visited: Set<string>, gridSize: number): number {
   const queue: Cell[] = [start];
   const seen = new Set<string>([`${start.row},${start.col}`]);
   let count = 0;
@@ -57,13 +43,11 @@ interface SolveResult {
   path: Cell[];
 }
 
-// Per-call iteration counter — reset before each solve
 let iters = 0;
 
-// Max iterations scales with grid size: 7x7 needs much more search space
+// Scale iteration budget with grid size
 function getMaxIters(gridSize: number): number {
-  // 4x4: 200k, 5x5: 500k, 6x6: 1M, 7x7: 3M
-  return Math.pow(gridSize, 4) * 200;
+  return Math.pow(gridSize, 4) * 300;
 }
 
 function backtrack(
@@ -79,7 +63,6 @@ function backtrack(
 
   const total = gridSize * gridSize;
 
-  // Check completion — path must end on the last dot
   if (path.length === total) {
     const last = path[path.length - 1];
     const lastDot = getDotAtCell(dots, last);
@@ -96,19 +79,15 @@ function backtrack(
 
   if (neighbors.length === 0) return { found: false, path: [] };
 
-  // Sort neighbors with smarter heuristics:
-  // 1. Next expected dot first (must-visit)
-  // 2. Cells with fewest free neighbors (forced moves first — Warnsdorff-like)
-  // 3. Dots after that
   const nextDot = dotsSorted[dotVisitedCount];
 
+  // Sort: next-required dot first, then Warnsdorff (fewest onward options = dead-ends first)
   const sorted = [...neighbors].sort((a, b) => {
-    const aIsNextDot = nextDot && cellsEqual(a, nextDot);
-    const bIsNextDot = nextDot && cellsEqual(b, nextDot);
-    if (aIsNextDot && !bIsNextDot) return -1;
-    if (!aIsNextDot && bIsNextDot) return 1;
+    const aIsNext = nextDot && cellsEqual(a, nextDot);
+    const bIsNext = nextDot && cellsEqual(b, nextDot);
+    if (aIsNext && !bIsNext) return -1;
+    if (!aIsNext && bIsNext) return 1;
 
-    // Warnsdorff: prefer cells with fewer onward options (dead-ends first)
     const aFree = getNeighbors(a, gridSize).filter(
       (n) => !visited.has(`${n.row},${n.col}`) && !cellsEqual(n, current)
     ).length;
@@ -122,13 +101,12 @@ function backtrack(
     const key = `${next.row},${next.col}`;
     const dot = getDotAtCell(dots, next);
 
-    // Enforce dot order
     if (dot) {
       const nextExpected = dotsSorted[dotVisitedCount];
       if (!nextExpected || dot.number !== nextExpected.number) continue;
     }
 
-    // Connectivity prune: after adding `next`, all unvisited cells must still be reachable
+    // Connectivity prune
     const tempVisited = new Set(visited);
     tempVisited.add(key);
     const unvisitedCount = total - tempVisited.size;
@@ -145,7 +123,7 @@ function backtrack(
       }
       if (seedCell) {
         const reachable = countReachable(seedCell, tempVisited, gridSize);
-        if (reachable < unvisitedCount) continue; // isolated — prune
+        if (reachable < unvisitedCount) continue;
       }
     }
 
@@ -164,42 +142,77 @@ function backtrack(
 }
 
 /**
- * Given the current partial path, return the next cell the player should move to.
- * Returns null if no valid continuation found within iteration budget.
- *
- * Uses Warnsdorff heuristic + connectivity pruning for much better performance on 7x7 grids.
+ * Count dots visited in order within a path.
  */
-export function getHintCell(currentPath: Cell[], level: PuzzleLevel): Cell | null {
+function countDotsVisited(path: Cell[], dotsSorted: DotCell[]): number {
+  let count = 0;
+  for (const cell of path) {
+    const dot = dotsSorted[count];
+    if (dot && cellsEqual(cell, dot)) count++;
+  }
+  return count;
+}
+
+/**
+ * Returns the hint result:
+ * - { nextCell, backtracks: 0 } — just move here
+ * - { nextCell, backtracks: N } — player needs to undo N steps first, nextCell is where to go after
+ * - null — puzzle has no solution (shouldn't happen with valid puzzles)
+ *
+ * When the player's current path has no valid completion, we walk backwards
+ * through their path until we find a prefix that does have a valid completion,
+ * then return the correct next step from that prefix.
+ */
+export interface HintResult {
+  nextCell: Cell;
+  backtracks: number; // how many cells the player needs to undo first
+}
+
+export function getHint(currentPath: Cell[], level: PuzzleLevel): HintResult | null {
   const { dots, gridSize } = level;
   const dotsSorted = [...dots].sort((a, b) => a.number - b.number);
+  const maxIters = getMaxIters(gridSize);
 
+  // Empty path → hint to start at dot 1
   if (currentPath.length === 0) {
-    // Always start at dot 1
-    return dotsSorted[0];
+    return { nextCell: dotsSorted[0], backtracks: 0 };
   }
 
   if (currentPath.length === gridSize * gridSize) return null;
 
-  // Count how many dots have been visited in order
-  let dotVisitedCount = 0;
-  for (const cell of currentPath) {
-    const dot = getDotAtCell(dots, cell);
-    if (
-      dot &&
-      dotVisitedCount < dotsSorted.length &&
-      dot.number === dotsSorted[dotVisitedCount].number
-    ) {
-      dotVisitedCount++;
+  // Try from current path first (no backtrack needed)
+  // Then progressively shorten path until we find a solvable prefix
+  for (let trim = 0; trim <= currentPath.length; trim++) {
+    const tryPath = currentPath.slice(0, currentPath.length - trim);
+
+    // If we've trimmed all the way back, try from just dot 1
+    if (tryPath.length === 0) {
+      return { nextCell: dotsSorted[0], backtracks: currentPath.length };
+    }
+
+    const visited = new Set(tryPath.map((c) => `${c.row},${c.col}`));
+    const dotVisitedCount = countDotsVisited(tryPath, dotsSorted);
+    const pathCopy = [...tryPath];
+
+    iters = 0;
+    const result = backtrack(pathCopy, visited, dots, dotsSorted, dotVisitedCount, gridSize, maxIters);
+
+    if (result.found && result.path.length > tryPath.length) {
+      return {
+        nextCell: result.path[tryPath.length],
+        backtracks: trim,
+      };
     }
   }
 
-  const visited = new Set(currentPath.map((c) => `${c.row},${c.col}`));
-  const pathCopy = [...currentPath];
-  const maxIters = getMaxIters(gridSize);
+  return null;
+}
 
-  iters = 0;
-  const result = backtrack(pathCopy, visited, dots, dotsSorted, dotVisitedCount, gridSize, maxIters);
-
-  if (!result.found || result.path.length <= currentPath.length) return null;
-  return result.path[currentPath.length];
+/**
+ * Legacy single-cell hint (used for backward compat).
+ * Returns just the next cell to move to, or null.
+ */
+export function getHintCell(currentPath: Cell[], level: PuzzleLevel): Cell | null {
+  const hint = getHint(currentPath, level);
+  return hint ? hint.nextCell : null;
 }

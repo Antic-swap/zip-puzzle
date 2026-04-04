@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Cell, PuzzleLevel, DotCell } from "./types";
-import { getHintCell } from "./solver";
+import { getHint } from "./solver";
 
 function cellKey(cell: Cell) {
   return `${cell.row},${cell.col}`;
@@ -47,7 +47,8 @@ export function useZipGame(level: PuzzleLevel) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [hintCell, setHintCell] = useState<Cell | null>(null);
   const [hintCount, setHintCount] = useState(0);
-  const [hintCooldown, setHintCooldown] = useState(0); // seconds remaining on cooldown
+  const [hintCooldown, setHintCooldown] = useState(0);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
 
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -91,6 +92,7 @@ export function useZipGame(level: PuzzleLevel) {
     setHintCell(null);
     setHintCount(0);
     setHintCooldown(0);
+    setHintMessage(null);
     startTimeRef.current = null;
     isDraggingRef.current = false;
     pathRef.current = [];
@@ -100,6 +102,7 @@ export function useZipGame(level: PuzzleLevel) {
 
   const clearHint = useCallback(() => {
     setHintCell(null);
+    setHintMessage(null);
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
   }, []);
 
@@ -127,6 +130,7 @@ export function useZipGame(level: PuzzleLevel) {
     setElapsedMs(0);
     setHintCell(null);
     setHintCooldown(0);
+    setHintMessage(null);
     startTimeRef.current = null;
     isDraggingRef.current = false;
     pathRef.current = [];
@@ -143,22 +147,30 @@ export function useZipGame(level: PuzzleLevel) {
   }, [clearHint]);
 
   const requestHint = useCallback(() => {
-    // Don't allow if on cooldown
     if (hintCooldown > 0) return;
 
     clearHint();
     const current = pathRef.current;
-    const next = getHintCell(current, level);
-    if (!next) return;
+    const hint = getHint(current, level);
+    if (!hint) return;
 
-    setHintCell(next);
     setHintCount((c) => c + 1);
     startCooldown();
 
-    // Auto-dismiss hint highlight after 2.5s
+    if (hint.backtracks > 0) {
+      // Dead end — tell player to undo, show how many steps back
+      setHintMessage(`↩ Undo ${hint.backtracks} step${hint.backtracks > 1 ? "s" : ""} — wrong path!`);
+      // Still highlight where to go after undoing
+      setHintCell(hint.nextCell);
+    } else {
+      setHintCell(hint.nextCell);
+    }
+
+    // Auto-dismiss after 3s
     hintTimerRef.current = setTimeout(() => {
       setHintCell(null);
-    }, 2500);
+      setHintMessage(null);
+    }, 3000);
   }, [level, clearHint, startCooldown, hintCooldown]);
 
   const tryAddCell = useCallback(
@@ -260,6 +272,7 @@ export function useZipGame(level: PuzzleLevel) {
     hintCell,
     hintCount,
     hintCooldown,
+    hintMessage,
     reset,
     undo,
     requestHint,
