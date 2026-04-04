@@ -160,8 +160,13 @@ function JoinFlow({
 
     setStep("paying");
     try {
-      const serverWallet = process.env.NEXT_PUBLIC_TREASURY_ADDRESS ?? process.env.NEXT_PUBLIC_SERVER_WALLET_ADDRESS ?? "";
-      if (!serverWallet) { setErrMsg("Treasury address not configured"); setStep("error"); return; }
+      // Use treasury address from tournament record, or fall back to env vars
+      const serverWallet =
+        tournament.treasuryAddress ||
+        process.env.NEXT_PUBLIC_TREASURY_ADDRESS ||
+        process.env.NEXT_PUBLIC_SERVER_WALLET_ADDRESS ||
+        "";
+      if (!serverWallet) { setErrMsg("Treasury address not set — admin needs to configure it in the tournament settings"); setStep("error"); return; }
 
       if (!isUsdc) {
         sendTransaction({ to: serverWallet as `0x${string}`, value: parseEther(tournament.entryFee) });
