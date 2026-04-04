@@ -230,6 +230,56 @@ export async function getRewardHistory(limit = 100) {
   } catch { return []; }
 }
 
+export async function getPlayerRewards(fid: number) {
+  try {
+    const [rewards, tasks, streak, weekScore] = await Promise.all([
+      db
+        .select()
+        .from(rewardHistory)
+        .where(eq(rewardHistory.fid, fid))
+        .orderBy(desc(rewardHistory.createdAt))
+        .limit(50),
+      db
+        .select({ taskType: playerTasks.taskType, completedAt: playerTasks.completedAt })
+        .from(playerTasks)
+        .where(eq(playerTasks.fid, fid)),
+      db
+        .select({ currentStreak: dailyStreaks.currentStreak, bestStreak: dailyStreaks.bestStreak })
+        .from(dailyStreaks)
+        .where(eq(dailyStreaks.fid, fid))
+        .limit(1),
+      db
+        .select({ score: weeklyScores.score, streakDays: weeklyScores.streakDays, taskPoints: weeklyScores.taskPoints })
+        .from(weeklyScores)
+        .where(eq(weeklyScores.fid, fid))
+        .orderBy(desc(weeklyScores.updatedAt))
+        .limit(1),
+    ]);
+
+    const zipSent = rewards
+      .filter((r) => r.rewardType.startsWith("zip") && r.status === "sent")
+      .reduce((sum, r) => sum + (parseFloat(r.amount ?? "0") || 0), 0);
+
+    const usdcSent = rewards
+      .filter((r) => r.rewardType.startsWith("usdc") && r.status === "sent")
+      .reduce((sum, r) => sum + (parseFloat(r.amount ?? "0") || 0), 0);
+
+    const nftsReceived = rewards.filter(
+      (r) => r.rewardType === "nft_weekly" && r.status === "sent"
+    ).length;
+
+    return {
+      history: rewards,
+      tasks: tasks.map((t) => t.taskType),
+      streak: streak[0] ?? null,
+      weekScore: weekScore[0] ?? null,
+      totals: { zipSent, usdcSent, nftsReceived },
+    };
+  } catch {
+    return { history: [], tasks: [], streak: null, weekScore: null, totals: { zipSent: 0, usdcSent: 0, nftsReceived: 0 } };
+  }
+}
+
 export async function getAllPlayers(limit = 200) {
   try {
     // Return unique players with their latest stats

@@ -5,6 +5,7 @@ import type { PuzzleLevel } from "../types";
 import { LEVELS, DIFFICULTY_COLORS } from "../levels";
 import { DailyCard } from "./daily-card";
 import { TasksPanel } from "./tasks-panel";
+import { RewardsTracker } from "./rewards-tracker";
 
 interface LevelSelectProps {
   onSelect: (level: PuzzleLevel & { dateKey?: string }) => void;
@@ -15,7 +16,7 @@ interface LevelSelectProps {
   onOpenAdmin?: () => void;
 }
 
-type Tab = "play" | "earn";
+type Tab = "play" | "earn" | "rewards";
 
 export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerStreak, isCreator, onOpenAdmin }: LevelSelectProps) {
   const [tab, setTab] = useState<Tab>("play");
@@ -73,18 +74,22 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
 
       {/* Tab bar */}
       <div className="flex mx-4 mb-4 rounded-2xl bg-[#141414] border border-[#222] p-1 gap-1">
-        {(["play", "earn"] as const).map((t) => (
+        {([
+          { id: "play" as const, label: "🎮 Play", color: "#00f5a0" },
+          { id: "earn" as const, label: "⚡ Earn", color: "#f5a623" },
+          { id: "rewards" as const, label: "🎁 Rewards", color: "#a78bfa" },
+        ]).map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all"
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all"
             style={{
-              backgroundColor: tab === t ? (t === "earn" ? "#f5a62320" : "#00f5a020") : "transparent",
-              border: tab === t ? (t === "earn" ? "1.5px solid #f5a62360" : "1.5px solid #00f5a060") : "1.5px solid transparent",
-              color: tab === t ? (t === "earn" ? "#f5a623" : "#00f5a0") : "#555",
+              backgroundColor: tab === t.id ? `${t.color}20` : "transparent",
+              border: tab === t.id ? `1.5px solid ${t.color}60` : "1.5px solid transparent",
+              color: tab === t.id ? t.color : "#555",
             }}
           >
-            {t === "play" ? "🎮 Play" : "⚡ Earn ZIP"}
+            {t.label}
           </button>
         ))}
       </div>
@@ -92,6 +97,10 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
       {tab === "earn" ? (
         <div className="flex-1 overflow-y-auto pb-6">
           <TasksPanel />
+        </div>
+      ) : tab === "rewards" ? (
+        <div className="flex-1 overflow-y-auto pb-6">
+          <RewardsTracker />
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto pb-6">
