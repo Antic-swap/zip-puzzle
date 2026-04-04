@@ -146,6 +146,7 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             completedIds={completedIds}
             isSolvedToday={dailySolvedToday}
             playerStreak={playerStreak}
+            onViewLeaderboard={onSelect}
           />
 
           {/* Practice levels */}

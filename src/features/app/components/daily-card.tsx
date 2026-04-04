@@ -10,6 +10,7 @@ interface DailyCardProps {
   completedIds: Set<string>;
   isSolvedToday: boolean;
   playerStreak: { current: number; best: number } | null;
+  onViewLeaderboard?: (level: PuzzleLevel & { dateKey: string }) => void;
 }
 
 function useCountdown() {
@@ -25,7 +26,7 @@ function useCountdown() {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak }: DailyCardProps) {
+export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak, onViewLeaderboard }: DailyCardProps) {
   const daily = getDailyPuzzle();
   const diffColor = DIFFICULTY_COLORS[daily.difficulty];
   const countdown = useCountdown();
@@ -81,9 +82,23 @@ export function DailyCard({ onPlay, completedIds, isSolvedToday, playerStreak }:
           )}
         </div>
 
-        <div className="flex items-center justify-between">
-          <span className="text-gray-500 text-xs">Next puzzle in</span>
-          <span className="font-mono text-sm text-gray-300 font-bold">{countdown}</span>
+        <div className="flex gap-2 mt-3">
+          <button
+            onClick={() => onViewLeaderboard?.(daily)}
+            className="flex-1 py-2.5 rounded-xl text-xs font-bold active:scale-95 transition-all"
+            style={{
+              backgroundColor: "#00f5a018",
+              border: "1.5px solid #00f5a040",
+              color: "#00f5a0",
+            }}
+          >
+            🏆 Leaderboard
+          </button>
+          <div className="flex-1 py-2.5 rounded-xl text-xs font-bold text-center"
+            style={{ backgroundColor: "#141414", border: "1px solid #222", color: "#555" }}
+          >
+            Next in {countdown}
+          </div>
         </div>
       </div>
     );
