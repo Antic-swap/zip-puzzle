@@ -158,15 +158,16 @@ export function useZipGame(level: PuzzleLevel) {
     startCooldown();
 
     if (hint.backtracks > 0) {
-      // Dead end — tell player to undo, show how many steps back
-      setHintMessage(`↩ Undo ${hint.backtracks} step${hint.backtracks > 1 ? "s" : ""} — wrong path!`);
-      // Still highlight where to go after undoing
-      setHintCell(hint.nextCell);
-    } else {
-      setHintCell(hint.nextCell);
+      // Dead end — auto-undo the wrong steps, then highlight where to go
+      const trimmed = current.slice(0, current.length - hint.backtracks);
+      setPath(trimmed);
+      pathRef.current = trimmed;
     }
 
-    // Auto-dismiss after 3s
+    // Highlight the next correct cell
+    setHintCell(hint.nextCell);
+
+    // Auto-dismiss hint highlight after 3s
     hintTimerRef.current = setTimeout(() => {
       setHintCell(null);
       setHintMessage(null);
