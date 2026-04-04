@@ -14,8 +14,9 @@ interface DailyCardProps {
 }
 
 function useCountdown() {
-  const [remaining, setRemaining] = useState(msUntilNextPuzzle());
+  const [remaining, setRemaining] = useState(0);
   useEffect(() => {
+    setRemaining(msUntilNextPuzzle());
     const id = setInterval(() => setRemaining(msUntilNextPuzzle()), 1000);
     return () => clearInterval(id);
   }, []);

@@ -16,9 +16,9 @@ const DEFAULT_CONFIG: MintConfig = {
 };
 
 function useCountdown(isoDate: string) {
-  const target = new Date(isoDate);
-  const [diff, setDiff] = useState(target.getTime() - Date.now());
+  const [diff, setDiff] = useState(0);
   useEffect(() => {
+    setDiff(new Date(isoDate).getTime() - Date.now());
     const id = setInterval(() => setDiff(new Date(isoDate).getTime() - Date.now()), 1000);
     return () => clearInterval(id);
   }, [isoDate]);
