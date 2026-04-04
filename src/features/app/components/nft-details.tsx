@@ -63,8 +63,7 @@ function NftArtPreview() {
         <img
           src={NFT_IMAGE_URL}
           alt="OG Champion NFT — teal crystal on rose gold stand"
-          className="w-full h-full"
-          style={{ objectFit: "contain", padding: "16px" }}
+          className="w-full h-full object-cover"
           onError={() => setImgFailed(true)}
         />
       ) : (
