@@ -1,14 +1,45 @@
 "use client";
 
+import { useState, useCallback } from "react";
+import type { PuzzleLevel } from "./types";
+import { LevelSelect } from "./components/level-select";
+import { GameScreen } from "./components/game-screen";
+
+type Screen = "select" | "game";
+
 export function MiniApp() {
+  const [screen, setScreen] = useState<Screen>("select");
+  const [activeLevel, setActiveLevel] = useState<PuzzleLevel | null>(null);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+
+  const handleSelectLevel = useCallback((level: PuzzleLevel) => {
+    setActiveLevel(level);
+    setScreen("game");
+  }, []);
+
+  const handleBack = useCallback(() => {
+    setScreen("select");
+    setActiveLevel(null);
+  }, []);
+
+  const handleSolved = useCallback(
+    (levelId: string, elapsedMs: number, moves: number) => {
+      setCompletedIds((prev) => new Set([...prev, levelId]));
+    },
+    []
+  );
+
+  if (screen === "game" && activeLevel) {
+    return (
+      <GameScreen
+        level={activeLevel}
+        onBack={handleBack}
+        onSolved={handleSolved}
+      />
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-purple-600 to-blue-600 p-4">
-      <div className="text-center">
-        <h1 className="text-6xl font-bold text-white mb-4">✨</h1>
-        <p className="text-2xl font-semibold text-white">
-          Ready to build something amazing?
-        </p>
-      </div>
-    </div>
+    <LevelSelect onSelect={handleSelectLevel} completedIds={completedIds} />
   );
 }

@@ -1,13 +1,13 @@
 {
-  "name": "replace-this",
-  "shortName": "replace-this",
-  "subtitle": "replace-this",
-  "description": "replace-this",
-  "shortDescription": "replace-this",
-  "primaryCategory": "utility",
-  "tags": [],
-  "splashBackgroundColor": "#000000",
-  "tagline": "replace-this",
-  "requiredChains": ["eip155:8453", "eip155:1"],
-  "shareButtonTitle": "Launch App"
+  "name": "Zip Puzzle",
+  "shortName": "Zip",
+  "subtitle": "Connect dots, fill grid",
+  "description": "A satisfying number-path puzzle. Connect dots 1-2-3 in order while filling every cell on the grid. Dark moody aesthetic with neon paths.",
+  "shortDescription": "Connect numbered dots to fill the grid",
+  "primaryCategory": "games",
+  "tags": ["puzzle", "game", "casual"],
+  "splashBackgroundColor": "#0a0a0a",
+  "tagline": "Connect. Fill. Solve.",
+  "requiredChains": [],
+  "shareButtonTitle": "Try This Puzzle"
 }

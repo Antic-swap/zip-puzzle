@@ -1,0 +1,144 @@
+"use client";
+
+import type { PuzzleLevel } from "../types";
+import { LEVELS, DIFFICULTY_COLORS } from "../levels";
+
+interface LevelSelectProps {
+  onSelect: (level: PuzzleLevel) => void;
+  completedIds: Set<string>;
+}
+
+export function LevelSelect({ onSelect, completedIds }: LevelSelectProps) {
+  const grouped = {
+    EASY: LEVELS.filter((l) => l.difficulty === "EASY"),
+    MEDIUM: LEVELS.filter((l) => l.difficulty === "MEDIUM"),
+    HARD: LEVELS.filter((l) => l.difficulty === "HARD"),
+  };
+
+  return (
+    <div className="flex flex-col h-dvh bg-[#0a0a0a]">
+      {/* Header */}
+      <div className="px-6 pt-8 pb-4">
+        <h1
+          className="text-4xl font-black tracking-tight text-white"
+          style={{ textShadow: "0 0 20px #00f5a080" }}
+        >
+          ZIP
+        </h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Connect the dots • Fill every cell
+        </p>
+      </div>
+
+      {/* How to play */}
+      <div className="mx-4 mb-4 rounded-2xl bg-[#141414] border border-[#222] p-4">
+        <div className="flex gap-6 items-center">
+          <div className="flex-1 text-center">
+            <div className="flex gap-1 justify-center mb-2">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-black"
+                  style={{
+                    backgroundColor: ["#00f5a0", "#f5a623", "#ff4d6d"][n - 1],
+                  }}
+                >
+                  {n}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-400">Connect in order</p>
+          </div>
+          <div className="w-px h-10 bg-[#333]" />
+          <div className="flex-1 text-center">
+            <div className="grid grid-cols-3 gap-0.5 w-fit mx-auto mb-2">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-3 h-3 rounded-sm"
+                  style={{
+                    backgroundColor:
+                      [0, 1, 2, 3, 5, 6, 7, 8].includes(i)
+                        ? "#00f5a040"
+                        : "#222",
+                    border: "1px solid #333",
+                  }}
+                />
+              ))}
+            </div>
+            <p className="text-xs text-gray-400">Fill every cell</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Levels */}
+      <div className="flex-1 overflow-y-auto px-4 pb-6">
+        {(["EASY", "MEDIUM", "HARD"] as const).map((diff) => (
+          <div key={diff} className="mb-5">
+            <div className="flex items-center gap-2 mb-3">
+              <div
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: DIFFICULTY_COLORS[diff] }}
+              />
+              <span
+                className="text-xs font-bold tracking-widest"
+                style={{ color: DIFFICULTY_COLORS[diff] }}
+              >
+                {diff}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {grouped[diff].map((level) => {
+                const done = completedIds.has(level.id);
+                return (
+                  <button
+                    key={level.id}
+                    onClick={() => onSelect(level)}
+                    className="relative rounded-2xl p-4 text-left transition-all active:scale-95"
+                    style={{
+                      backgroundColor: "#141414",
+                      border: done
+                        ? `1.5px solid ${DIFFICULTY_COLORS[diff]}60`
+                        : "1.5px solid #222",
+                      boxShadow: done
+                        ? `0 0 12px ${DIFFICULTY_COLORS[diff]}20`
+                        : "none",
+                    }}
+                  >
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-white font-semibold text-sm">
+                        {level.name}
+                      </span>
+                      {done && (
+                        <span
+                          className="text-xs font-bold"
+                          style={{ color: DIFFICULTY_COLORS[diff] }}
+                        >
+                          ✓
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style={{
+                          backgroundColor: `${DIFFICULTY_COLORS[diff]}20`,
+                          color: DIFFICULTY_COLORS[diff],
+                        }}
+                      >
+                        {level.gridSize}×{level.gridSize}
+                      </div>
+                      <span className="text-gray-600 text-xs">
+                        {level.dots.length} dots
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

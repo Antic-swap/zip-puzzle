@@ -5,10 +5,13 @@
   --font-mono: var(--font-geist-mono);
   --font-sketch: var(--font-caveat), var(--font-patrick-hand), cursive;
 
-  --primary: #9333ea;
-  --accent: #06b6d4;
-  --background: #1a1a2e;
+  --primary: #00f5a0;
+  --accent: #f5a623;
+  --background: #0a0a0a;
   --foreground: #ffffff;
+  --surface: #141414;
+  --muted: #888888;
+  --border: #222222;
 
   /* Sketch effect variables */
   --sketch-roughness: 2px;
@@ -17,10 +20,13 @@
 }
 
 .dark {
-  --primary: #9333ea;
-  --accent: #06b6d4;
-  --background: #1a1a2e;
+  --primary: #00f5a0;
+  --accent: #f5a623;
+  --background: #0a0a0a;
   --foreground: #ffffff;
+  --surface: #141414;
+  --muted: #888888;
+  --border: #222222;
 }
 
 /* ============================================
