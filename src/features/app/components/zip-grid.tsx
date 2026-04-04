@@ -119,7 +119,6 @@ interface ZipGridProps {
   level: PuzzleLevel;
   path: Cell[];
   pathSet: Set<string>;
-  hintCell?: Cell | null;
   onCellPointerDown: (cell: Cell) => void;
   onCellPointerEnter: (cell: Cell) => void;
   onPointerUp: () => void;
@@ -129,7 +128,6 @@ export function ZipGrid({
   level,
   path,
   pathSet,
-  hintCell,
   onCellPointerDown,
   onCellPointerEnter,
   onPointerUp,
@@ -235,7 +233,6 @@ export function ZipGrid({
           const color = getCellColor(row, col);
           const isLast =
             path.length > 0 && cellsEqual(path[path.length - 1], { row, col });
-          const isHint = hintCell != null && hintCell.row === row && hintCell.col === col;
 
           return (
             <div
@@ -246,17 +243,10 @@ export function ZipGrid({
               className="relative rounded-lg cursor-pointer"
               style={{
                 aspectRatio: "1",
-                backgroundColor: isHint
-                  ? "#ffffff12"
-                  : inPath
-                  ? `${color}1a`
-                  : "#1a1a1a",
-                border: isHint
-                  ? "1.5px solid #ffffff60"
-                  : `1.5px solid ${inPath ? `${color}50` : "#2a2a2a"}`,
+                backgroundColor: inPath ? `${color}1a` : "#1a1a1a",
+                border: `1.5px solid ${inPath ? `${color}50` : "#2a2a2a"}`,
                 transition: "background-color 0.08s, border-color 0.08s",
                 zIndex: 1,
-                animation: isHint ? "hintPulse 0.7s ease-in-out infinite alternate" : undefined,
               }}
               onPointerDown={(e) => handlePointerDown(e, row, col)}
               onPointerEnter={(e) => handlePointerEnter(e, row, col)}
@@ -292,26 +282,6 @@ export function ZipGrid({
                 />
               )}
 
-              {/* Hint indicator */}
-              {isHint && (
-                <div
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  style={{ zIndex: 25 }}
-                >
-                  <div
-                    className="rounded-full flex items-center justify-center font-bold text-black"
-                    style={{
-                      width: "52%",
-                      height: "52%",
-                      background: "radial-gradient(circle, #ffffff, #ccffee)",
-                      boxShadow: "0 0 16px #ffffffa0, 0 0 32px #00f5a060",
-                      fontSize: "clamp(8px, 2.5vw, 14px)",
-                    }}
-                  >
-                    ✦
-                  </div>
-                </div>
-              )}
             </div>
           );
         })

@@ -54,7 +54,7 @@ function Countdown() {
 }
 
 export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initialLeaderboard }: GameScreenProps) {
-  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, hintCooldown, hintMessage, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
+  const { path, pathSet, phase, moves, elapsedMs, reset, undo, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const { data: user } = useFarcasterUser();
   const solvedCalled = useRef(false);
@@ -113,7 +113,7 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
           puzzleName: level.name,
           elapsedMs,
           moves,
-          hintsUsed: hintCount,
+          hintsUsed: 0,
         }).then(({ streak, bestStreak }) => {
           setMyStreak(streak);
           setMyBestStreak(bestStreak);
@@ -204,20 +204,6 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
         </div>
       </div>
 
-      {/* Hint message toast */}
-      {hintMessage && (
-        <div
-          className="mx-5 mb-2 py-2.5 px-4 rounded-xl text-sm font-bold text-center shrink-0"
-          style={{
-            backgroundColor: "#ff4d6d18",
-            border: "1.5px solid #ff4d6d50",
-            color: "#ff4d6d",
-          }}
-        >
-          {hintMessage}
-        </div>
-      )}
-
       {/* Main area: grid OR leaderboard — takes all remaining space */}
       <div className="flex-1 overflow-y-auto min-h-0">
         {showLeaderboard && isDaily && level.dateKey ? (
@@ -237,7 +223,6 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
                 level={level}
                 path={path}
                 pathSet={pathSet}
-                hintCell={hintCell}
                 onCellPointerDown={handleCellPointerDown}
                 onCellPointerEnter={handleCellPointerEnter}
                 onPointerUp={endDrag}
@@ -260,55 +245,6 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
               >
                 ↩ Undo
               </button>
-              {/* Hint button with SVG countdown ring */}
-              <div className="flex-1 relative">
-                <button
-                  className="w-full py-4 rounded-2xl font-semibold text-sm transition-all"
-                  onClick={requestHint}
-                  disabled={hintCooldown > 0}
-                  style={{
-                    backgroundColor: hintCell
-                      ? "#ffffff12"
-                      : hintCooldown > 0
-                      ? "#0d0d0d"
-                      : "#141414",
-                    border: hintCell
-                      ? "1.5px solid #ffffff50"
-                      : hintCooldown > 0
-                      ? "1.5px solid #1e1e1e"
-                      : "1.5px solid #222",
-                    color: hintCell
-                      ? "#ffffff"
-                      : hintCooldown > 0
-                      ? "#555"
-                      : "#9ca3af",
-                    boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
-                    cursor: hintCooldown > 0 ? "not-allowed" : "pointer",
-                  }}
-                >
-                  {hintCooldown > 0 ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      {/* Mini SVG ring */}
-                      <svg width="18" height="18" viewBox="0 0 18 18" className="shrink-0" style={{ transform: "rotate(-90deg)" }}>
-                        <circle cx="9" cy="9" r="7" fill="none" stroke="#2a2a2a" strokeWidth="2.5" />
-                        <circle
-                          cx="9" cy="9" r="7"
-                          fill="none"
-                          stroke="#f5a623"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeDasharray={`${2 * Math.PI * 7}`}
-                          strokeDashoffset={`${2 * Math.PI * 7 * (1 - hintCooldown / 10)}`}
-                          style={{ transition: "stroke-dashoffset 1s linear" }}
-                        />
-                      </svg>
-                      <span className="font-mono text-[#f5a623] font-bold">{hintCooldown}s</span>
-                    </span>
-                  ) : (
-                    `✦ Hint${hintCount > 0 ? ` (${hintCount})` : ""}`
-                  )}
-                </button>
-              </div>
               <button
                 className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
                 onClick={reset}
@@ -365,7 +301,7 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
                   {isDaily ? "DAILY DONE! ⚡" : "SOLVED!"}
                 </div>
                 <div className="text-gray-400 text-xs mt-0.5">
-                  {formatTime(elapsedMs)} · {moves} moves{hintCount > 0 ? ` · ${hintCount} hints` : ""}
+                  {formatTime(elapsedMs)} · {moves} moves
                   {isDaily && myRank !== null && (
                     <span className="ml-2 font-bold" style={{ color: diffColor }}>
                       {myRank <= 3 ? ["🥇", "🥈", "🥉"][myRank - 1] : `Rank #${myRank}`}
