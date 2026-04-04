@@ -22,6 +22,7 @@ interface GameScreenProps {
   level: PuzzleLevel & { dateKey?: string };
   onBack: () => void;
   onSolved: (levelId: string, elapsedMs: number, moves: number) => void;
+  alreadySolvedToday?: boolean;
 }
 
 function formatTime(ms: number) {
@@ -48,7 +49,7 @@ function Countdown() {
   );
 }
 
-export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
+export function GameScreen({ level, onBack, onSolved, alreadySolvedToday }: GameScreenProps) {
   const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const { data: user } = useFarcasterUser();
@@ -70,6 +71,17 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
   useEffect(() => {
     ensureTablesExist();
   }, []);
+
+  // If already solved today, load rank + show leaderboard immediately
+  useEffect(() => {
+    if (alreadySolvedToday && isDaily && level.dateKey && user?.fid) {
+      getDailyLeaderboard(level.dateKey, 20).then((rows) => {
+        const myRow = rows.find((r) => r.fid === user.fid);
+        setMyRank(myRow?.rank ?? null);
+        setShowLeaderboard(true);
+      });
+    }
+  }, [alreadySolvedToday, isDaily, level.dateKey, user?.fid]);
 
   // Record solve when daily puzzle is completed
   useEffect(() => {
@@ -208,35 +220,59 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
       {/* Bottom controls — always shrink-0 so they never push main area */}
       <div className="px-5 pb-6 pt-2 shrink-0">
         {phase !== "solved" ? (
-          <div className="flex gap-2">
-            <button
-              className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
-              onClick={undo}
-              disabled={path.length === 0}
-              style={{ opacity: path.length === 0 ? 0.4 : 1 }}
-            >
-              ↩ Undo
-            </button>
-            <button
-              className="flex-1 py-4 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
-              onClick={requestHint}
-              style={{
-                backgroundColor: hintCell ? "#ffffff12" : "#141414",
-                border: hintCell ? "1.5px solid #ffffff50" : "1.5px solid #222",
-                color: hintCell ? "#ffffff" : "#9ca3af",
-                boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
-              }}
-            >
-              ✦ Hint{hintCount > 0 ? ` (${hintCount})` : ""}
-            </button>
-            <button
-              className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
-              onClick={reset}
-              disabled={isDaily}
-              style={{ opacity: isDaily ? 0.3 : 1 }}
-            >
-              ↺ Reset
-            </button>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <button
+                className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
+                onClick={undo}
+                disabled={path.length === 0}
+                style={{ opacity: path.length === 0 ? 0.4 : 1 }}
+              >
+                ↩ Undo
+              </button>
+              <button
+                className="flex-1 py-4 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
+                onClick={requestHint}
+                style={{
+                  backgroundColor: hintCell ? "#ffffff12" : "#141414",
+                  border: hintCell ? "1.5px solid #ffffff50" : "1.5px solid #222",
+                  color: hintCell ? "#ffffff" : "#9ca3af",
+                  boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
+                }}
+              >
+                ✦ Hint{hintCount > 0 ? ` (${hintCount})` : ""}
+              </button>
+              <button
+                className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
+                onClick={reset}
+                disabled={isDaily}
+                style={{ opacity: isDaily ? 0.3 : 1 }}
+              >
+                ↺ Reset
+              </button>
+            </div>
+            {/* Leaderboard toggle always visible for daily puzzles */}
+            {isDaily && (
+              <button
+                className="w-full py-3 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
+                onClick={() => {
+                  if (!showLeaderboard && level.dateKey && user?.fid) {
+                    getDailyLeaderboard(level.dateKey, 20).then((rows) => {
+                      const myRow = rows.find((r) => r.fid === user.fid);
+                      setMyRank(myRow?.rank ?? null);
+                    });
+                  }
+                  setShowLeaderboard((v) => !v);
+                }}
+                style={{
+                  backgroundColor: showLeaderboard ? "#00f5a020" : "#141414",
+                  border: showLeaderboard ? "1.5px solid #00f5a050" : "1.5px solid #222",
+                  color: showLeaderboard ? "#00f5a0" : "#666",
+                }}
+              >
+                {showLeaderboard ? "📋 Back to Grid" : "🏆 View Leaderboard"}
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-2">

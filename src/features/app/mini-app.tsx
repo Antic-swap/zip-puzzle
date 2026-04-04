@@ -98,6 +98,7 @@ export function MiniApp() {
         level={activeLevel}
         onBack={handleBack}
         onSolved={handleSolved}
+        alreadySolvedToday={activeLevel.dateKey ? dailySolvedToday : false}
       />
     );
   }
