@@ -45,95 +45,54 @@ function CountdownBlock({ value, label }: { value: number; label: string }) {
   );
 }
 
+const NFT_IMAGE_URL = "https://lh3.googleusercontent.com/d/1hCJ31sfgztq6vU_ZM2aRj6rQ3qioOXFe";
+
 function NftArtPreview() {
+  const [imgFailed, setImgFailed] = useState(false);
+
   return (
     <div
       className="relative w-full aspect-square rounded-3xl overflow-hidden"
       style={{
-        background: "radial-gradient(ellipse at 30% 30%, #1a0a2e 0%, #0a0a0a 70%)",
-        border: "2px solid #a78bfa60",
-        boxShadow: "0 0 40px #a78bfa30, inset 0 0 60px #7c3aed10",
+        background: "radial-gradient(ellipse at 30% 30%, #001a1a 0%, #0a0a0a 70%)",
+        border: "2px solid #00f5a040",
+        boxShadow: "0 0 40px #00f5a020, inset 0 0 60px #00e5a010",
       }}
     >
-      {/* Crystal trophy visual (pure CSS/SVG) */}
-      <svg viewBox="0 0 240 240" className="absolute inset-0 w-full h-full" xmlns="http://www.w3.org/2000/svg">
-        {/* Glow background */}
-        <defs>
-          <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="crystalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#c4b5fd" stopOpacity="0.9" />
-            <stop offset="40%" stopColor="#7c3aed" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#4c1d95" stopOpacity="0.9" />
-          </linearGradient>
-          <linearGradient id="shineGrad" x1="0%" y1="0%" x2="60%" y2="100%">
-            <stop offset="0%" stopColor="#fff" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="baseGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#4c1d95" stopOpacity="0.8" />
-          </linearGradient>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-            <feMerge><feMergeNode in="coloredBlur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-
-        {/* Background glow */}
-        <ellipse cx="120" cy="120" rx="90" ry="90" fill="url(#glowGrad)" />
-
-        {/* Trophy cup body */}
-        <path d="M80 180 L90 100 L150 100 L160 180 Z" fill="url(#crystalGrad)" filter="url(#glow)" opacity="0.9" />
-        {/* Cup shine */}
-        <path d="M88 108 L92 170 L105 170 L96 108 Z" fill="url(#shineGrad)" />
-
-        {/* Trophy handles */}
-        <path d="M90 115 Q65 115 65 130 Q65 145 90 145" fill="none" stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" opacity="0.7" filter="url(#glow)" />
-        <path d="M150 115 Q175 115 175 130 Q175 145 150 145" fill="none" stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" opacity="0.7" filter="url(#glow)" />
-
-        {/* Crystal facets on trophy */}
-        <polygon points="120,105 105,130 120,125" fill="#c4b5fd" opacity="0.4" />
-        <polygon points="120,105 135,130 120,125" fill="#7c3aed" opacity="0.5" />
-        <polygon points="105,130 120,155 120,125" fill="#a78bfa" opacity="0.3" />
-        <polygon points="135,130 120,155 120,125" fill="#4c1d95" opacity="0.5" />
-
-        {/* Trophy base/stem */}
-        <rect x="108" y="180" width="24" height="12" rx="3" fill="url(#baseGrad)" />
-        {/* Trophy stand */}
-        <rect x="95" y="192" width="50" height="10" rx="5" fill="url(#baseGrad)" />
-
-        {/* ZIP text on trophy */}
-        <text x="120" y="168" textAnchor="middle" fontFamily="monospace" fontSize="13" fontWeight="bold" fill="#e9d5ff" opacity="0.9" filter="url(#glow)">ZIP</text>
-
-        {/* Sparkles */}
-        {[
-          [50, 55, 6], [185, 70, 4], [45, 170, 5], [195, 165, 4], [160, 50, 5], [70, 140, 4],
-        ].map(([x, y, size], i) => (
-          <g key={i} transform={`translate(${x}, ${y})`}>
-            <line x1="0" y1={-size} x2="0" y2={size} stroke="#c4b5fd" strokeWidth="1.5" opacity="0.7" />
-            <line x1={-size} y1="0" x2={size} y2="0" stroke="#c4b5fd" strokeWidth="1.5" opacity="0.7" />
-          </g>
-        ))}
-
-        {/* OG Champion label */}
-        <text x="120" y="228" textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="bold" fill="#a78bfa" letterSpacing="3" opacity="0.8">OG CHAMPION</text>
-      </svg>
+      {!imgFailed ? (
+        <img
+          src={NFT_IMAGE_URL}
+          alt="OG Champion NFT — teal crystal on rose gold stand"
+          className="w-full h-full object-cover"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        /* Fallback: styled placeholder if image can't load */
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+          <div className="text-6xl">💎</div>
+          <div className="text-[#00f5a0] font-bold text-sm tracking-widest">OG CHAMPION NFT</div>
+          <div className="text-gray-600 text-xs">Crystal · Rose Gold Stand · Base Chain</div>
+        </div>
+      )}
 
       {/* Overlay gradient at bottom */}
       <div
-        className="absolute bottom-0 left-0 right-0 h-16"
-        style={{ background: "linear-gradient(to top, #0a0a0a80, transparent)" }}
+        className="absolute bottom-0 left-0 right-0 h-20"
+        style={{ background: "linear-gradient(to top, #0a0a0aee, transparent)" }}
       />
 
       {/* Edition badge */}
       <div
         className="absolute top-3 right-3 px-2.5 py-1 rounded-xl text-xs font-black"
-        style={{ backgroundColor: "#a78bfa20", border: "1px solid #a78bfa60", color: "#c4b5fd", backdropFilter: "blur(8px)" }}
+        style={{ backgroundColor: "#00000080", border: "1px solid #00f5a060", color: "#00f5a0", backdropFilter: "blur(8px)" }}
       >
         #1 / 1000
+      </div>
+
+      {/* Name at bottom */}
+      <div className="absolute bottom-3 left-4 right-4">
+        <div className="text-white font-black text-base" style={{ textShadow: "0 2px 8px #000" }}>OG Champion Crystal</div>
+        <div className="text-[#00f5a0] text-xs font-bold mt-0.5">ZIP Puzzle · Base Chain</div>
       </div>
     </div>
   );
