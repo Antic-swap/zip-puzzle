@@ -331,9 +331,11 @@ export function TournamentCard({ onPlayTournament }: TournamentCardProps) {
   const now = Date.now();
   const startsAt = tournament ? new Date(tournament.startsAt).getTime() : 0;
   const endsAt = tournament ? startsAt + tournament.durationSeconds * 1000 : 0;
-  const isUpcoming = tournament ? now < startsAt : false;
-  const isLive = tournament ? now >= startsAt && now < endsAt && tournament.status === "live" : false;
-  const isEnded = tournament ? (now >= endsAt || tournament.status === "ended" || tournament.status === "distributed") : false;
+  // Status-first logic: trust DB status over raw time calculations
+  // This prevents showing "ended" when admin hasn't explicitly closed the tournament
+  const isEnded = tournament ? (tournament.status === "ended" || tournament.status === "distributed") : false;
+  const isLive = tournament ? (tournament.status === "live") : false;
+  const isUpcoming = tournament && !isLive && !isEnded ? now < startsAt : false;
   const hasJoined = !!entry && entry.paymentStatus === "confirmed";
   const hasSolved = !!entry?.solvedAt;
   const countdownTarget = !tournament ? null : isUpcoming ? new Date(startsAt) : isLive ? new Date(endsAt) : null;
