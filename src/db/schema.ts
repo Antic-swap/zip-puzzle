@@ -76,6 +76,19 @@ export const rewardHistory = pgTable("reward_history", {
   sentAt: timestamp("sent_at"),
 });
 
+/** OG NFT whitelist — one row per whitelisted fid */
+export const nftWhitelist = pgTable("nft_whitelist", {
+  fid: integer("fid").primaryKey(),
+  username: text("username").notNull(),
+  displayName: text("display_name").notNull(),
+  avatarUrl: text("avatar_url"),
+  completedTasks: text("completed_tasks").notNull().default("[]"), // JSON array of task ids
+  qualifiedAt: timestamp("qualified_at"),   // when they first hit 100%
+  status: text("status").notNull().default("pending"), // "pending" | "confirmed" | "minted"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 /** ZIP distribution toggle — creator can pause/resume daily drops */
 export const appConfig = pgTable("app_config", {
   key: text("key").primaryKey(),

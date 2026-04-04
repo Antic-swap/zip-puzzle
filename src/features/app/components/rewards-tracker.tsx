@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import { getPlayerRewards } from "@/db/actions/reward-actions";
+import { WhitelistCampaign } from "./whitelist-campaign";
 
 type RewardRow = {
   id: string;
@@ -99,7 +100,11 @@ export function RewardsTracker() {
   });
 
   return (
-    <div className="px-4 pb-6 space-y-4">
+    <div className="pb-6 space-y-4">
+      {/* OG NFT Whitelist Campaign — top of rewards */}
+      <WhitelistCampaign />
+
+      <div className="px-4 space-y-4">
       {/* Stats */}
       <div className="flex gap-2 pt-1">
         <StatCard icon="⚡" label="ZIP Earned" value={`${(data?.totals.zipSent ?? 0) + taskZip}`} color="#f5a623" />
@@ -254,6 +259,7 @@ export function RewardsTracker() {
           </div>
         )}
       </div>
+      </div> {/* close inner px-4 */}
     </div>
   );
 }

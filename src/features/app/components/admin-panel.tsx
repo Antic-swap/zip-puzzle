@@ -9,10 +9,11 @@ import {
   isZipDistributionActive,
   setAppConfig,
 } from "@/db/actions/reward-actions";
+import { getWhitelistEntries, updateWhitelistStatus } from "@/db/actions/whitelist-actions";
 import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
 
-type Tab = "weekly" | "players" | "rewards" | "send";
+type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist";
 
 interface Player {
   fid: number;
@@ -72,6 +73,7 @@ export default function AdminPanel() {
   const [weeklyRows, setWeeklyRows] = useState<WeeklyRow[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [rewards, setRewards] = useState<RewardRow[]>([]);
+  const [whitelist, setWhitelist] = useState<{fid:number;username:string;displayName:string;qualifiedAt:Date|null;status:string}[]>([]);
   const [zipActive, setZipActive] = useState(true);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
@@ -96,16 +98,18 @@ export default function AdminPanel() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [wb, pb, rb, zipStatus] = await Promise.all([
+    const [wb, pb, rb, zipStatus, wl] = await Promise.all([
       getWeeklyLeaderboard(weekKey, 20),
       getAllPlayers(100),
       getRewardHistory(50),
       isZipDistributionActive(),
+      getWhitelistEntries(200),
     ]);
     setWeeklyRows(wb as WeeklyRow[]);
     setPlayers(pb as Player[]);
     setRewards(rb as RewardRow[]);
     setZipActive(zipStatus);
+    setWhitelist(wl as typeof whitelist);
     setLoading(false);
   }, [weekKey]);
 
@@ -264,19 +268,25 @@ export default function AdminPanel() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 px-5 pb-3 shrink-0">
-        {(["weekly", "players", "send", "rewards"] as Tab[]).map((t) => (
+      <div className="flex gap-1 px-5 pb-3 shrink-0 overflow-x-auto">
+        {([
+          { id: "weekly", label: "Weekly" },
+          { id: "players", label: "Players" },
+          { id: "send", label: "Send" },
+          { id: "rewards", label: "History" },
+          { id: "whitelist", label: `WL (${whitelist.length})` },
+        ] as { id: Tab; label: string }[]).map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className="flex-1 py-2 rounded-xl text-xs font-semibold capitalize transition-all"
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
             style={{
-              backgroundColor: tab === t ? "#00f5a020" : "#141414",
-              border: tab === t ? "1.5px solid #00f5a050" : "1.5px solid #222",
-              color: tab === t ? "#00f5a0" : "#666",
+              backgroundColor: tab === t.id ? "#a78bfa20" : "#141414",
+              border: tab === t.id ? "1.5px solid #a78bfa50" : "1.5px solid #222",
+              color: tab === t.id ? "#a78bfa" : "#666",
             }}
           >
-            {t === "weekly" ? "🏆 Weekly" : t === "players" ? "👥 Players" : t === "send" ? "💸 Send" : "📋 History"}
+            {t.label}
           </button>
         ))}
       </div>
@@ -620,6 +630,65 @@ export default function AdminPanel() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* ── Whitelist ── */}
+        {tab === "whitelist" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between mb-1">
+              <div className="text-xs font-bold tracking-widest text-gray-500">OG NFT WHITELIST</div>
+              <div
+                className="text-xs px-2 py-1 rounded-lg font-bold"
+                style={{ backgroundColor: "#a78bfa20", color: "#a78bfa", border: "1px solid #a78bfa40" }}
+              >
+                {whitelist.length} spots claimed
+              </div>
+            </div>
+            {loading && <div className="text-gray-600 text-sm text-center py-8">Loading...</div>}
+            {!loading && whitelist.length === 0 && (
+              <div className="text-center py-12 text-gray-600 text-sm">No whitelist entries yet.</div>
+            )}
+            {whitelist.map((entry, i) => (
+              <div
+                key={entry.fid}
+                className="flex items-center gap-3 p-3 rounded-xl"
+                style={{ backgroundColor: "#141414", border: "1.5px solid #1e1e1e" }}
+              >
+                <div className="text-gray-600 text-xs w-5 text-center">{i + 1}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-white text-sm font-semibold truncate">{entry.displayName}</div>
+                  <div className="text-gray-600 text-xs">@{entry.username} · FID {entry.fid}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div
+                    className="text-xs px-2 py-1 rounded-lg font-bold"
+                    style={{
+                      backgroundColor: entry.status === "minted" ? "#00f5a020" : "#a78bfa20",
+                      color: entry.status === "minted" ? "#00f5a0" : "#a78bfa",
+                      border: `1px solid ${entry.status === "minted" ? "#00f5a040" : "#a78bfa40"}`,
+                    }}
+                  >
+                    {entry.status === "minted" ? "Minted" : "Confirmed"}
+                  </div>
+                  {entry.status !== "minted" && (
+                    <button
+                      onClick={async () => {
+                        await updateWhitelistStatus(entry.fid, "minted");
+                        setWhitelist((prev) =>
+                          prev.map((e) => e.fid === entry.fid ? { ...e, status: "minted" } : e)
+                        );
+                        showToast(`Marked ${entry.displayName} as minted`, true);
+                      }}
+                      className="text-xs px-2 py-1 rounded-lg font-bold transition-all active:scale-95"
+                      style={{ backgroundColor: "#00f5a010", color: "#00f5a0", border: "1px solid #00f5a030" }}
+                    >
+                      Mark Minted
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
