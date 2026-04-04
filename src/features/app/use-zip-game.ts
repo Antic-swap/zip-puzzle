@@ -22,19 +22,8 @@ function getDotAtCell(dots: DotCell[], cell: Cell): DotCell | null {
   return dots.find((d) => cellsEqual(d, cell)) ?? null;
 }
 
-function getAllCells(gridSize: number): Cell[] {
-  const cells: Cell[] = [];
-  for (let r = 0; r < gridSize; r++) {
-    for (let c = 0; c < gridSize; c++) {
-      cells.push({ row: r, col: c });
-    }
-  }
-  return cells;
-}
-
 function isPathComplete(path: Cell[], dots: DotCell[], gridSize: number) {
   if (path.length !== gridSize * gridSize) return false;
-  // Check dots visited in order
   const dotsSorted = [...dots].sort((a, b) => a.number - b.number);
   let dotIdx = 0;
   for (const cell of path) {
@@ -55,11 +44,16 @@ export function useZipGame(level: PuzzleLevel) {
   const [phase, setPhase] = useState<"idle" | "playing" | "solved">("idle");
   const [moves, setMoves] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
+
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDraggingRef = useRef(false);
+  // Use ref to avoid stale closure in tryAddCell
+  const phaseRef = useRef<"idle" | "playing" | "solved">("idle");
 
-  const pathSet = new Set(path.map(cellKey));
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   // Timer
   useEffect(() => {
@@ -76,9 +70,21 @@ export function useZipGame(level: PuzzleLevel) {
     };
   }, [phase]);
 
+  // Reset when level changes
+  useEffect(() => {
+    setPath([]);
+    setPhase("idle");
+    phaseRef.current = "idle";
+    setMoves(0);
+    setElapsedMs(0);
+    startTimeRef.current = null;
+    isDraggingRef.current = false;
+  }, [level.id]);
+
   const reset = useCallback(() => {
     setPath([]);
     setPhase("idle");
+    phaseRef.current = "idle";
     setMoves(0);
     setElapsedMs(0);
     startTimeRef.current = null;
@@ -92,76 +98,70 @@ export function useZipGame(level: PuzzleLevel) {
     });
   }, []);
 
-  // Get the current "expected next dot" in sequence
-  function getExpectedNextDot(currentPath: Cell[]): DotCell {
-    const dotsSorted = [...level.dots].sort((a, b) => a.number - b.number);
-    // Count how many dots have been visited in order
-    let dotIdx = 0;
-    for (const cell of currentPath) {
-      const dot = getDotAtCell(level.dots, cell);
-      if (dot && dotIdx < dotsSorted.length && dot.number === dotsSorted[dotIdx].number) {
-        dotIdx++;
-      }
-    }
-    return dotsSorted[Math.min(dotIdx, dotsSorted.length - 1)];
-  }
-
   const tryAddCell = useCallback(
     (cell: Cell) => {
       setPath((prev) => {
         const { dots, gridSize } = level;
         const dotsSorted = [...dots].sort((a, b) => a.number - b.number);
 
-        // Starting fresh
         if (prev.length === 0) {
           const dot = getDotAtCell(dots, cell);
           if (!dot || dot.number !== dotsSorted[0].number) return prev;
+          // Start playing
+          if (phaseRef.current === "idle") {
+            setPhase("playing");
+            phaseRef.current = "playing";
+          }
+          setMoves((m) => m + 1);
           return [cell];
         }
 
         const last = prev[prev.length - 1];
         if (!isAdjacent(last, cell)) return prev;
 
-        // Already in path — backtrack
+        // Backtrack if cell already in path
         const existingIdx = prev.findIndex((c) => cellsEqual(c, cell));
         if (existingIdx !== -1) {
           return prev.slice(0, existingIdx + 1);
         }
 
-        // Check we're not skipping a dot
+        // Enforce dot order
         const dot = getDotAtCell(dots, cell);
         if (dot) {
-          // Count visited dots in order up to now
           let visitedCount = 0;
           for (const c of prev) {
             const d = getDotAtCell(dots, c);
-            if (d && visitedCount < dotsSorted.length && d.number === dotsSorted[visitedCount].number) {
+            if (
+              d &&
+              visitedCount < dotsSorted.length &&
+              d.number === dotsSorted[visitedCount].number
+            ) {
               visitedCount++;
             }
           }
-          // The next expected dot
           const nextExpected = dotsSorted[visitedCount];
-          // If this is a dot but not the next expected, block
           if (!nextExpected || dot.number !== nextExpected.number) {
-            // Unless it's a dot we already passed — that would have been handled by backtrack above
             return prev;
           }
         }
 
         const newPath = [...prev, cell];
+        setMoves((m) => m + 1);
 
-        // Check win
         if (isPathComplete(newPath, dots, gridSize)) {
-          setTimeout(() => setPhase("solved"), 50);
-        } else if (phase === "idle") {
+          setTimeout(() => {
+            setPhase("solved");
+            phaseRef.current = "solved";
+          }, 50);
+        } else if (phaseRef.current === "idle") {
           setPhase("playing");
+          phaseRef.current = "playing";
         }
 
-        setMoves((m) => m + 1);
         return newPath;
       });
     },
-    [level, phase]
+    [level]
   );
 
   const startDrag = useCallback(
@@ -183,6 +183,8 @@ export function useZipGame(level: PuzzleLevel) {
   const endDrag = useCallback(() => {
     isDraggingRef.current = false;
   }, []);
+
+  const pathSet = new Set(path.map(cellKey));
 
   return {
     path,
