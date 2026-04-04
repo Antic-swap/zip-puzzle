@@ -15,6 +15,8 @@ import {
   ensureTablesExist,
   getDailyLeaderboard,
 } from "@/db/actions/daily-actions";
+import { upsertWeeklyScore } from "@/db/actions/reward-actions";
+import { getWeekKey } from "../token-config";
 
 interface GameScreenProps {
   level: PuzzleLevel & { dateKey?: string };
@@ -88,6 +90,13 @@ export function GameScreen({ level, onBack, onSolved }: GameScreenProps) {
         }).then(({ streak, bestStreak }) => {
           setMyStreak(streak);
           setMyBestStreak(bestStreak);
+          // Upsert weekly score after daily solve
+          upsertWeeklyScore(
+            user.fid,
+            user.username ?? `fid:${user.fid}`,
+            user.displayName ?? user.username ?? `fid:${user.fid}`,
+            getWeekKey(),
+          ).catch(() => {});
           // Figure out rank
           getDailyLeaderboard(level.dateKey!, 20).then((rows) => {
             const myRow = rows.find((r) => r.fid === user.fid);

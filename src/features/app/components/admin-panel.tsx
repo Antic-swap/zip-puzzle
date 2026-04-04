@@ -1,0 +1,628 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
+import {
+  getWeeklyLeaderboard,
+  getRewardHistory,
+  getAllPlayers,
+  isZipDistributionActive,
+  setAppConfig,
+} from "@/db/actions/reward-actions";
+import { getWeekKey } from "@/features/app/token-config";
+import { SOCIAL } from "@/features/app/token-config";
+
+type Tab = "weekly" | "players" | "rewards" | "send";
+
+interface Player {
+  fid: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  currentStreak: number;
+  bestStreak: number;
+  lastDateKey: string;
+}
+
+interface WeeklyRow {
+  fid: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  score: number;
+  streakDays: number;
+  avgElapsedMs: number;
+  taskPoints: number;
+  reputationPoints: number;
+}
+
+interface RewardRow {
+  id: string;
+  fid: number;
+  username: string;
+  displayName: string;
+  rewardType: string;
+  amount: string | null;
+  txHash: string | null;
+  weekKey: string | null;
+  note: string | null;
+  status: string;
+  createdAt: Date;
+}
+
+function formatTime(ms: number) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  return m > 0 ? `${m}:${String(s % 60).padStart(2, "0")}` : `${s}s`;
+}
+
+function getRankBadge(rank: number) {
+  if (rank === 1) return "🥇";
+  if (rank === 2) return "🥈";
+  if (rank === 3) return "🥉";
+  return `#${rank}`;
+}
+
+export default function AdminPanel() {
+  const { data: user } = useFarcasterUser();
+  const creatorFid = parseInt(process.env.NEXT_PUBLIC_USER_FID ?? "0");
+  const isCreator = user?.fid === creatorFid;
+
+  const [tab, setTab] = useState<Tab>("weekly");
+  const [weeklyRows, setWeeklyRows] = useState<WeeklyRow[]>([]);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [rewards, setRewards] = useState<RewardRow[]>([]);
+  const [zipActive, setZipActive] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+
+  // Send USDC form
+  const [selectedFid, setSelectedFid] = useState<number | null>(null);
+  const [selectedName, setSelectedName] = useState("");
+  const [usdcAmount, setUsdcAmount] = useState("");
+  const [usdcNote, setUsdcNote] = useState("");
+  // Send ZIP form
+  const [zipFid, setZipFid] = useState<number | null>(null);
+  const [zipName, setZipName] = useState("");
+  const [zipAmount, setZipAmount] = useState("1000");
+
+  const weekKey = getWeekKey();
+
+  const showToast = (msg: string, ok: boolean) => {
+    setToast({ msg, ok });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const [wb, pb, rb, zipStatus] = await Promise.all([
+      getWeeklyLeaderboard(weekKey, 20),
+      getAllPlayers(100),
+      getRewardHistory(50),
+      isZipDistributionActive(),
+    ]);
+    setWeeklyRows(wb as WeeklyRow[]);
+    setPlayers(pb as Player[]);
+    setRewards(rb as RewardRow[]);
+    setZipActive(zipStatus);
+    setLoading(false);
+  }, [weekKey]);
+
+  useEffect(() => { if (isCreator) loadData(); }, [isCreator, loadData]);
+
+  const toggleZip = async () => {
+    const newVal = !zipActive;
+    setZipActive(newVal);
+    await setAppConfig("zip_distribution_active", newVal ? "true" : "false");
+    showToast(`Daily ZIP distribution ${newVal ? "resumed" : "paused"}`, true);
+  };
+
+  const sendUsdc = async () => {
+    if (!selectedFid || !usdcAmount) return;
+    setSending("usdc");
+    try {
+      const res = await fetch("/api/admin/send-usdc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientFid: selectedFid,
+          amountUsdc: parseFloat(usdcAmount),
+          note: usdcNote || null,
+          callerFid: user?.fid,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Sent ${usdcAmount} USDC to ${selectedName} ✓`, true);
+        setSelectedFid(null); setSelectedName(""); setUsdcAmount(""); setUsdcNote("");
+        loadData();
+      } else {
+        showToast(data.error ?? "Send failed", false);
+      }
+    } catch { showToast("Network error", false); }
+    setSending(null);
+  };
+
+  const sendZip = async () => {
+    if (!zipFid || !zipAmount) return;
+    setSending("zip");
+    try {
+      const res = await fetch("/api/admin/send-zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientFid: zipFid,
+          amount: parseInt(zipAmount),
+          rewardType: "zip_custom",
+          weekKey,
+          callerFid: user?.fid,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Sent ${zipAmount} ZIP to ${zipName} ✓`, true);
+        setZipFid(null); setZipName(""); setZipAmount("1000");
+        loadData();
+      } else {
+        showToast(data.error ?? "Send failed", false);
+      }
+    } catch { showToast("Network error", false); }
+    setSending(null);
+  };
+
+  const sendNft = async (recipientFid: number, rank: number) => {
+    setSending(`nft-${recipientFid}`);
+    try {
+      const res = await fetch("/api/admin/send-nft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientFid, rank, weekKey, callerFid: user?.fid }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`OG NFT sent to rank #${rank} ✓`, true);
+        loadData();
+      } else if (data.manual) {
+        showToast(`NFT queued as pending — send manually to ${data.recipientAddress}`, false);
+      } else {
+        showToast(data.error ?? "NFT send failed", false);
+      }
+    } catch { showToast("Network error", false); }
+    setSending(null);
+  };
+
+  // ─── Access guard ─────────────────────────────────────────────────────────
+
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center h-dvh bg-[#0a0a0a]">
+        <div className="text-gray-400 text-sm">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!isCreator) {
+    return (
+      <div className="flex flex-col items-center justify-center h-dvh bg-[#0a0a0a] gap-4">
+        <div className="text-4xl">🔒</div>
+        <div className="text-white font-bold text-lg">Creator Only</div>
+        <div className="text-gray-500 text-sm">This panel is restricted to the app creator.</div>
+      </div>
+    );
+  }
+
+  // ─── Dashboard ────────────────────────────────────────────────────────────
+
+  return (
+    <div className="flex flex-col h-dvh bg-[#0a0a0a] text-white overflow-hidden">
+      {/* Toast */}
+      {toast && (
+        <div
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-xl"
+          style={{ backgroundColor: toast.ok ? "#00f5a0", color: "#000", minWidth: 200, textAlign: "center" }}
+        >
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="px-5 pt-6 pb-4 shrink-0">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-black" style={{ textShadow: "0 0 16px #00f5a060" }}>
+              ZIP Control Panel
+            </h1>
+            <p className="text-gray-500 text-xs mt-0.5">{weekKey}</p>
+          </div>
+          <button
+            onClick={toggleZip}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
+            style={{
+              backgroundColor: zipActive ? "#00f5a020" : "#ff4d6d20",
+              border: zipActive ? "1.5px solid #00f5a050" : "1.5px solid #ff4d6d50",
+              color: zipActive ? "#00f5a0" : "#ff4d6d",
+            }}
+          >
+            {zipActive ? "⚡ ZIP Active" : "⏸ ZIP Paused"}
+          </button>
+        </div>
+
+        {/* Stats row */}
+        <div className="grid grid-cols-3 gap-2 mt-4">
+          {[
+            { label: "Players", value: players.length },
+            { label: "Weekly Top", value: weeklyRows.length },
+            { label: "Rewards Sent", value: rewards.filter((r) => r.status === "sent").length },
+          ].map((s) => (
+            <div key={s.label} className="rounded-xl bg-[#141414] border border-[#222] py-2 text-center">
+              <div className="text-lg font-black text-white">{s.value}</div>
+              <div className="text-xs text-gray-500">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 px-5 pb-3 shrink-0">
+        {(["weekly", "players", "send", "rewards"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className="flex-1 py-2 rounded-xl text-xs font-semibold capitalize transition-all"
+            style={{
+              backgroundColor: tab === t ? "#00f5a020" : "#141414",
+              border: tab === t ? "1.5px solid #00f5a050" : "1.5px solid #222",
+              color: tab === t ? "#00f5a0" : "#666",
+            }}
+          >
+            {t === "weekly" ? "🏆 Weekly" : t === "players" ? "👥 Players" : t === "send" ? "💸 Send" : "📋 History"}
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto px-5 pb-6">
+
+        {/* ── Weekly leaderboard ── */}
+        {tab === "weekly" && (
+          <div className="space-y-2">
+            {loading && <div className="text-gray-600 text-sm text-center py-8">Loading...</div>}
+            {!loading && weeklyRows.length === 0 && (
+              <div className="text-center py-12 text-gray-600 text-sm">No scores this week yet.</div>
+            )}
+            {weeklyRows.map((row, i) => (
+              <div
+                key={row.fid}
+                className="rounded-2xl p-4"
+                style={{
+                  backgroundColor: i < 3 ? "#00f5a008" : "#141414",
+                  border: i < 3 ? "1.5px solid #00f5a030" : "1.5px solid #1e1e1e",
+                }}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="text-xl w-8 text-center font-black">{getRankBadge(i + 1)}</div>
+                  {row.avatarUrl && (
+                    <img src={row.avatarUrl} className="w-9 h-9 rounded-full object-cover" alt="" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-white font-semibold text-sm truncate">{row.displayName}</div>
+                    <div className="text-gray-500 text-xs">@{row.username}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[#00f5a0] font-black text-base">{row.score}</div>
+                    <div className="text-gray-600 text-xs">pts</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  <div className="bg-[#0a0a0a] rounded-lg py-1.5 text-center">
+                    <div className="text-white text-xs font-bold">{row.streakDays}d</div>
+                    <div className="text-gray-600 text-xs">streak</div>
+                  </div>
+                  <div className="bg-[#0a0a0a] rounded-lg py-1.5 text-center">
+                    <div className="text-white text-xs font-bold">{formatTime(row.avgElapsedMs)}</div>
+                    <div className="text-gray-600 text-xs">avg time</div>
+                  </div>
+                  <div className="bg-[#0a0a0a] rounded-lg py-1.5 text-center">
+                    <div className="text-white text-xs font-bold">{row.taskPoints}</div>
+                    <div className="text-gray-600 text-xs">tasks</div>
+                  </div>
+                </div>
+
+                {/* Action buttons for top 3 */}
+                {i < 3 && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => sendNft(row.fid, i + 1)}
+                      disabled={sending === `nft-${row.fid}`}
+                      className="flex-1 py-2 rounded-xl text-xs font-bold transition-all active:scale-95"
+                      style={{ backgroundColor: "#a78bfa20", border: "1px solid #a78bfa50", color: "#a78bfa" }}
+                    >
+                      {sending === `nft-${row.fid}` ? "Sending..." : "🏆 Send NFT"}
+                    </button>
+                    <button
+                      onClick={() => { setSelectedFid(row.fid); setSelectedName(row.displayName); setTab("send"); }}
+                      className="flex-1 py-2 rounded-xl text-xs font-bold transition-all active:scale-95"
+                      style={{ backgroundColor: "#00f5a020", border: "1px solid #00f5a050", color: "#00f5a0" }}
+                    >
+                      💰 Send USDC
+                    </button>
+                    <button
+                      onClick={() => { setZipFid(row.fid); setZipName(row.displayName); setTab("send"); }}
+                      className="flex-1 py-2 rounded-xl text-xs font-bold transition-all active:scale-95"
+                      style={{ backgroundColor: "#f5a62320", border: "1px solid #f5a62350", color: "#f5a623" }}
+                    >
+                      ⚡ Send ZIP
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ── All players ── */}
+        {tab === "players" && (
+          <div className="space-y-2">
+            {loading && <div className="text-gray-600 text-sm text-center py-8">Loading...</div>}
+            {players.map((p) => (
+              <div
+                key={p.fid}
+                className="flex items-center gap-3 p-3 rounded-2xl"
+                style={{ backgroundColor: "#141414", border: "1.5px solid #1e1e1e" }}
+              >
+                {p.avatarUrl ? (
+                  <img src={p.avatarUrl} className="w-10 h-10 rounded-full object-cover shrink-0" alt="" />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-[#222] flex items-center justify-center text-sm font-bold text-gray-400 shrink-0">
+                    {p.displayName[0]?.toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="text-white text-sm font-semibold truncate">{p.displayName}</div>
+                  <div className="text-gray-500 text-xs">@{p.username} · FID {p.fid}</div>
+                  <div className="text-gray-600 text-xs mt-0.5">
+                    ⚡ {p.currentStreak} day streak · Best {p.bestStreak}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1 shrink-0">
+                  <button
+                    onClick={() => { setSelectedFid(p.fid); setSelectedName(p.displayName); setTab("send"); }}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                    style={{ backgroundColor: "#00f5a015", border: "1px solid #00f5a040", color: "#00f5a0" }}
+                  >
+                    USDC
+                  </button>
+                  <button
+                    onClick={() => { setZipFid(p.fid); setZipName(p.displayName); setTab("send"); }}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                    style={{ backgroundColor: "#f5a62315", border: "1px solid #f5a62340", color: "#f5a623" }}
+                  >
+                    ZIP
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ── Send rewards ── */}
+        {tab === "send" && (
+          <div className="space-y-5">
+            {/* Send USDC */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-[#00f5a0] font-bold text-sm mb-4 tracking-widest">SEND USDC (1–100)</div>
+
+              {selectedFid ? (
+                <div className="flex items-center gap-3 mb-3 p-3 rounded-xl" style={{ backgroundColor: "#0a0a0a", border: "1px solid #2a2a2a" }}>
+                  <div className="text-white text-sm font-semibold">{selectedName}</div>
+                  <div className="text-gray-500 text-xs ml-auto">FID {selectedFid}</div>
+                  <button onClick={() => { setSelectedFid(null); setSelectedName(""); }} className="text-gray-600 text-xs">✕</button>
+                </div>
+              ) : (
+                <input
+                  type="number"
+                  placeholder="Recipient FID"
+                  className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm mb-3 outline-none"
+                  onChange={(e) => setSelectedFid(parseInt(e.target.value) || null)}
+                />
+              )}
+
+              <div className="flex gap-2 mb-3">
+                {[5, 10, 20, 50, 100].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setUsdcAmount(v.toString())}
+                    className="flex-1 py-2 rounded-xl text-xs font-bold transition-all"
+                    style={{
+                      backgroundColor: usdcAmount === v.toString() ? "#00f5a030" : "#0a0a0a",
+                      border: usdcAmount === v.toString() ? "1.5px solid #00f5a060" : "1px solid #2a2a2a",
+                      color: usdcAmount === v.toString() ? "#00f5a0" : "#555",
+                    }}
+                  >
+                    ${v}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="number"
+                placeholder="Custom amount (1–100)"
+                value={usdcAmount}
+                onChange={(e) => setUsdcAmount(e.target.value)}
+                className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm mb-3 outline-none"
+              />
+
+              <input
+                type="text"
+                placeholder="Note (optional — e.g. 'Random winner April 4')"
+                value={usdcNote}
+                onChange={(e) => setUsdcNote(e.target.value)}
+                className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm mb-4 outline-none"
+              />
+
+              <button
+                onClick={sendUsdc}
+                disabled={!selectedFid || !usdcAmount || sending === "usdc"}
+                className="w-full py-3.5 rounded-xl font-bold text-sm transition-all active:scale-95"
+                style={{
+                  background: selectedFid && usdcAmount ? "linear-gradient(135deg, #00f5a0, #00f5a0cc)" : "#1a1a1a",
+                  color: selectedFid && usdcAmount ? "#000" : "#444",
+                  border: "none",
+                  opacity: sending === "usdc" ? 0.7 : 1,
+                }}
+              >
+                {sending === "usdc" ? "Sending..." : `Send ${usdcAmount ? `$${usdcAmount}` : ""} USDC`}
+              </button>
+            </div>
+
+            {/* Send ZIP */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-[#f5a623] font-bold text-sm mb-4 tracking-widest">SEND ZIP TOKENS</div>
+
+              {zipFid ? (
+                <div className="flex items-center gap-3 mb-3 p-3 rounded-xl" style={{ backgroundColor: "#0a0a0a", border: "1px solid #2a2a2a" }}>
+                  <div className="text-white text-sm font-semibold">{zipName}</div>
+                  <div className="text-gray-500 text-xs ml-auto">FID {zipFid}</div>
+                  <button onClick={() => { setZipFid(null); setZipName(""); }} className="text-gray-600 text-xs">✕</button>
+                </div>
+              ) : (
+                <input
+                  type="number"
+                  placeholder="Recipient FID"
+                  className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm mb-3 outline-none"
+                  onChange={(e) => setZipFid(parseInt(e.target.value) || null)}
+                />
+              )}
+
+              <div className="flex gap-2 mb-3">
+                {[500, 1000, 2000, 3000].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setZipAmount(v.toString())}
+                    className="flex-1 py-2 rounded-xl text-xs font-bold transition-all"
+                    style={{
+                      backgroundColor: zipAmount === v.toString() ? "#f5a62330" : "#0a0a0a",
+                      border: zipAmount === v.toString() ? "1.5px solid #f5a62360" : "1px solid #2a2a2a",
+                      color: zipAmount === v.toString() ? "#f5a623" : "#555",
+                    }}
+                  >
+                    {v >= 1000 ? `${v / 1000}k` : v}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="number"
+                placeholder="ZIP amount"
+                value={zipAmount}
+                onChange={(e) => setZipAmount(e.target.value)}
+                className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm mb-4 outline-none"
+              />
+
+              <button
+                onClick={sendZip}
+                disabled={!zipFid || !zipAmount || sending === "zip"}
+                className="w-full py-3.5 rounded-xl font-bold text-sm transition-all active:scale-95"
+                style={{
+                  background: zipFid && zipAmount ? "linear-gradient(135deg, #f5a623, #f5a623cc)" : "#1a1a1a",
+                  color: zipFid && zipAmount ? "#000" : "#444",
+                  border: "none",
+                  opacity: sending === "zip" ? 0.7 : 1,
+                }}
+              >
+                {sending === "zip" ? "Sending..." : `Send ${zipAmount} ZIP`}
+              </button>
+            </div>
+
+            {/* Setup status */}
+            <div className="rounded-2xl p-4" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-gray-400 font-bold text-xs mb-3 tracking-widest">CONTRACT STATUS</div>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">ZIP Token</span>
+                  <span style={{ color: process.env.NEXT_PUBLIC_ZIP_TOKEN_ADDRESS ? "#00f5a0" : "#f5a623" }}>
+                    {process.env.NEXT_PUBLIC_ZIP_TOKEN_ADDRESS ? "✓ Deployed" : "⚠ Not set"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">OG NFT</span>
+                  <span style={{ color: process.env.NEXT_PUBLIC_OG_NFT_ADDRESS ? "#00f5a0" : "#f5a623" }}>
+                    {process.env.NEXT_PUBLIC_OG_NFT_ADDRESS ? "✓ Deployed" : "⚠ Not set"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">X Handle</span>
+                  <span className="text-gray-300">@{SOCIAL.xHandle}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Farcaster</span>
+                  <span className="text-gray-300">@{SOCIAL.farcasterHandle}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Telegram</span>
+                  <span className="text-gray-300">@{SOCIAL.telegramHandle}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Reward history ── */}
+        {tab === "rewards" && (
+          <div className="space-y-2">
+            {loading && <div className="text-gray-600 text-sm text-center py-8">Loading...</div>}
+            {!loading && rewards.length === 0 && (
+              <div className="text-center py-12 text-gray-600 text-sm">No rewards sent yet.</div>
+            )}
+            {rewards.map((r) => {
+              const typeColor: Record<string, string> = {
+                usdc_custom: "#00f5a0",
+                zip_daily: "#f5a623",
+                zip_weekly: "#f5a623",
+                zip_custom: "#f5a623",
+                nft_weekly: "#a78bfa",
+              };
+              const color = typeColor[r.rewardType] ?? "#888";
+              return (
+                <div
+                  key={r.id}
+                  className="rounded-xl p-3"
+                  style={{ backgroundColor: "#141414", border: "1.5px solid #1e1e1e" }}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="text-white text-sm font-semibold">{r.displayName}</div>
+                    <div
+                      className="text-xs font-bold px-2 py-0.5 rounded-full"
+                      style={{ backgroundColor: `${color}20`, color }}
+                    >
+                      {r.rewardType.replace("_", " ").toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="text-gray-500 text-xs">
+                      {r.amount && <span className="text-gray-300 font-bold mr-2">{r.amount} {r.rewardType.includes("usdc") ? "USDC" : "ZIP"}</span>}
+                      {r.note && <span className="text-gray-600">"{r.note}"</span>}
+                    </div>
+                    <div
+                      className="text-xs font-semibold"
+                      style={{ color: r.status === "sent" ? "#00f5a0" : r.status === "failed" ? "#ff4d6d" : "#888" }}
+                    >
+                      {r.status === "sent" ? "✓ Sent" : r.status === "failed" ? "✗ Failed" : "⏳ Pending"}
+                    </div>
+                  </div>
+                  {r.txHash && (
+                    <div className="text-gray-700 text-xs mt-1 font-mono truncate">
+                      {r.txHash.slice(0, 20)}...
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

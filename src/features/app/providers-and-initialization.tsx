@@ -8,6 +8,7 @@ import {
   useInitializeFarcasterApp,
 } from "@/neynar-farcaster-sdk/mini";
 import { Toaster } from "@neynar/ui";
+import { NeynarWagmiProvider } from "@/neynar-web-sdk/blockchain";
 
 export function ProvidersAndInitialization({
   children,
@@ -21,12 +22,14 @@ export function ProvidersAndInitialization({
     <JotaiProvider>
       <QueryClientProvider client={queryClient}>
         {/* LLMs: Add additional providers between here */}
-        <Toaster position="top-center" richColors />
-        {/* and here */}
-        {/* LLMs: Do not remove, initialization must be last, before children */}
-        <InitializeFarcasterMiniApp />
-        {children}
-        {/* End Do not remove */}
+        <NeynarWagmiProvider>
+          <Toaster position="top-center" richColors />
+          {/* and here */}
+          {/* LLMs: Do not remove, initialization must be last, before children */}
+          <InitializeFarcasterMiniApp />
+          {children}
+          {/* End Do not remove */}
+        </NeynarWagmiProvider>
       </QueryClientProvider>
     </JotaiProvider>
   );

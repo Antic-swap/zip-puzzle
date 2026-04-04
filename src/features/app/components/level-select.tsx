@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import type { PuzzleLevel } from "../types";
 import { LEVELS, DIFFICULTY_COLORS } from "../levels";
 import { DailyCard } from "./daily-card";
+import { TasksPanel } from "./tasks-panel";
 
 interface LevelSelectProps {
   onSelect: (level: PuzzleLevel & { dateKey?: string }) => void;
@@ -11,7 +13,11 @@ interface LevelSelectProps {
   playerStreak: { current: number; best: number } | null;
 }
 
+type Tab = "play" | "earn";
+
 export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerStreak }: LevelSelectProps) {
+  const [tab, setTab] = useState<Tab>("play");
+
   const grouped = {
     EASY: LEVELS.filter((l) => l.difficulty === "EASY"),
     MEDIUM: LEVELS.filter((l) => l.difficulty === "MEDIUM"),
@@ -37,10 +43,7 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
         {playerStreak && playerStreak.current > 0 && (
           <div
             className="flex flex-col items-center px-3 py-2 rounded-2xl"
-            style={{
-              backgroundColor: "#141414",
-              border: "1.5px solid #222",
-            }}
+            style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}
           >
             <div
               className="text-xl font-black leading-none"
@@ -48,118 +51,140 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             >
               {playerStreak.current >= 7 ? "🔥" : playerStreak.current >= 3 ? "⚡" : "✦"} {playerStreak.current}
             </div>
-            <div className="text-xs text-gray-500 mt-0.5">
-              {playerStreak.current === 1 ? "day streak" : "day streak"}
-            </div>
+            <div className="text-xs text-gray-500 mt-0.5">day streak</div>
           </div>
         )}
       </div>
 
-      {/* How to play */}
-      <div className="mx-4 mb-4 rounded-2xl bg-[#141414] border border-[#222] p-4">
-        <div className="flex gap-6 items-center">
-          <div className="flex-1 text-center">
-            <div className="flex gap-1 justify-center mb-2">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-black"
-                  style={{ backgroundColor: ["#00f5a0", "#f5a623", "#ff4d6d"][n - 1] }}
-                >
-                  {n}
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-gray-400">Connect in order</p>
-          </div>
-          <div className="w-px h-10 bg-[#333]" />
-          <div className="flex-1 text-center">
-            <div className="grid grid-cols-3 gap-0.5 w-fit mx-auto mb-2">
-              {Array.from({ length: 9 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="w-3 h-3 rounded-sm"
-                  style={{
-                    backgroundColor: [0, 1, 2, 3, 5, 6, 7, 8].includes(i) ? "#00f5a040" : "#222",
-                    border: "1px solid #333",
-                  }}
-                />
-              ))}
-            </div>
-            <p className="text-xs text-gray-400">Fill every cell</p>
-          </div>
-        </div>
+      {/* Tab bar */}
+      <div className="flex mx-4 mb-4 rounded-2xl bg-[#141414] border border-[#222] p-1 gap-1">
+        {(["play", "earn"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all"
+            style={{
+              backgroundColor: tab === t ? (t === "earn" ? "#f5a62320" : "#00f5a020") : "transparent",
+              border: tab === t ? `1.5px solid ${t === "earn" ? "#f5a62360" : "#00f5a060"}` : "1.5px solid transparent",
+              color: tab === t ? (t === "earn" ? "#f5a623" : "#00f5a0") : "#555",
+            }}
+          >
+            {t === "play" ? "🎮 Play" : "⚡ Earn ZIP"}
+          </button>
+        ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-6">
-        {/* Daily puzzle card */}
-        <DailyCard
-          onPlay={onSelect}
-          completedIds={completedIds}
-          isSolvedToday={dailySolvedToday}
-          playerStreak={playerStreak}
-        />
-
-        {/* Practice levels */}
-        <div className="px-4">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="h-px flex-1 bg-[#222]" />
-            <span className="text-xs text-gray-600 font-bold tracking-widest">PRACTICE</span>
-            <div className="h-px flex-1 bg-[#222]" />
-          </div>
-
-          {(["EASY", "MEDIUM", "HARD"] as const).map((diff) => (
-            <div key={diff} className="mb-5">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: DIFFICULTY_COLORS[diff] }} />
-                <span className="text-xs font-bold tracking-widest" style={{ color: DIFFICULTY_COLORS[diff] }}>
-                  {diff}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {grouped[diff].map((level) => {
-                  const done = completedIds.has(level.id);
-                  return (
-                    <button
-                      key={level.id}
-                      onClick={() => onSelect(level)}
-                      className="relative rounded-2xl p-4 text-left transition-all active:scale-95"
-                      style={{
-                        backgroundColor: "#141414",
-                        border: done
-                          ? `1.5px solid ${DIFFICULTY_COLORS[diff]}60`
-                          : "1.5px solid #222",
-                        boxShadow: done ? `0 0 12px ${DIFFICULTY_COLORS[diff]}20` : "none",
-                      }}
+      {tab === "earn" ? (
+        <div className="flex-1 overflow-y-auto pb-6">
+          <TasksPanel />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto pb-6">
+          {/* How to play */}
+          <div className="mx-4 mb-4 rounded-2xl bg-[#141414] border border-[#222] p-4">
+            <div className="flex gap-6 items-center">
+              <div className="flex-1 text-center">
+                <div className="flex gap-1 justify-center mb-2">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-black"
+                      style={{ backgroundColor: ["#00f5a0", "#f5a623", "#ff4d6d"][n - 1] }}
                     >
-                      <div className="flex justify-between items-start mb-3">
-                        <span className="text-white font-semibold text-sm">{level.name}</span>
-                        {done && (
-                          <span className="text-xs font-bold" style={{ color: DIFFICULTY_COLORS[diff] }}>
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="text-xs px-2 py-0.5 rounded-full font-medium"
-                          style={{
-                            backgroundColor: `${DIFFICULTY_COLORS[diff]}20`,
-                            color: DIFFICULTY_COLORS[diff],
-                          }}
-                        >
-                          {level.gridSize}×{level.gridSize}
-                        </div>
-                        <span className="text-gray-600 text-xs">{level.dots.length} dots</span>
-                      </div>
-                    </button>
-                  );
-                })}
+                      {n}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-400">Connect in order</p>
+              </div>
+              <div className="w-px h-10 bg-[#333]" />
+              <div className="flex-1 text-center">
+                <div className="grid grid-cols-3 gap-0.5 w-fit mx-auto mb-2">
+                  {Array.from({ length: 9 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="w-3 h-3 rounded-sm"
+                      style={{
+                        backgroundColor: [0, 1, 2, 3, 5, 6, 7, 8].includes(i) ? "#00f5a040" : "#222",
+                        border: "1px solid #333",
+                      }}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-gray-400">Fill every cell</p>
               </div>
             </div>
-          ))}
+          </div>
+
+          {/* Daily puzzle card */}
+          <DailyCard
+            onPlay={onSelect}
+            completedIds={completedIds}
+            isSolvedToday={dailySolvedToday}
+            playerStreak={playerStreak}
+          />
+
+          {/* Practice levels */}
+          <div className="px-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="h-px flex-1 bg-[#222]" />
+              <span className="text-xs text-gray-600 font-bold tracking-widest">PRACTICE</span>
+              <div className="h-px flex-1 bg-[#222]" />
+            </div>
+
+            {(["EASY", "MEDIUM", "HARD"] as const).map((diff) => (
+              <div key={diff} className="mb-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: DIFFICULTY_COLORS[diff] }} />
+                  <span className="text-xs font-bold tracking-widest" style={{ color: DIFFICULTY_COLORS[diff] }}>
+                    {diff}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {grouped[diff].map((level) => {
+                    const done = completedIds.has(level.id);
+                    return (
+                      <button
+                        key={level.id}
+                        onClick={() => onSelect(level)}
+                        className="relative rounded-2xl p-4 text-left transition-all active:scale-95"
+                        style={{
+                          backgroundColor: "#141414",
+                          border: done
+                            ? `1.5px solid ${DIFFICULTY_COLORS[diff]}60`
+                            : "1.5px solid #222",
+                          boxShadow: done ? `0 0 12px ${DIFFICULTY_COLORS[diff]}20` : "none",
+                        }}
+                      >
+                        <div className="flex justify-between items-start mb-3">
+                          <span className="text-white font-semibold text-sm">{level.name}</span>
+                          {done && (
+                            <span className="text-xs font-bold" style={{ color: DIFFICULTY_COLORS[diff] }}>
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="text-xs px-2 py-0.5 rounded-full font-medium"
+                            style={{
+                              backgroundColor: `${DIFFICULTY_COLORS[diff]}20`,
+                              color: DIFFICULTY_COLORS[diff],
+                            }}
+                          >
+                            {level.gridSize}×{level.gridSize}
+                          </div>
+                          <span className="text-gray-600 text-xs">{level.dots.length} dots</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
