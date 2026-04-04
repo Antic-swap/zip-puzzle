@@ -245,34 +245,55 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
               >
                 ↩ Undo
               </button>
-              <button
-                className="flex-1 py-4 rounded-2xl font-semibold text-sm transition-all"
-                onClick={requestHint}
-                disabled={hintCooldown > 0}
-                style={{
-                  backgroundColor: hintCell
-                    ? "#ffffff12"
-                    : hintCooldown > 0
-                    ? "#0f0f0f"
-                    : "#141414",
-                  border: hintCell
-                    ? "1.5px solid #ffffff50"
-                    : hintCooldown > 0
-                    ? "1.5px solid #1a1a1a"
-                    : "1.5px solid #222",
-                  color: hintCell
-                    ? "#ffffff"
-                    : hintCooldown > 0
-                    ? "#444"
-                    : "#9ca3af",
-                  boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
-                  cursor: hintCooldown > 0 ? "not-allowed" : "pointer",
-                }}
-              >
-                {hintCooldown > 0
-                  ? `⏳ ${hintCooldown}s`
-                  : `✦ Hint${hintCount > 0 ? ` (${hintCount})` : ""}`}
-              </button>
+              {/* Hint button with SVG countdown ring */}
+              <div className="flex-1 relative">
+                <button
+                  className="w-full py-4 rounded-2xl font-semibold text-sm transition-all"
+                  onClick={requestHint}
+                  disabled={hintCooldown > 0}
+                  style={{
+                    backgroundColor: hintCell
+                      ? "#ffffff12"
+                      : hintCooldown > 0
+                      ? "#0d0d0d"
+                      : "#141414",
+                    border: hintCell
+                      ? "1.5px solid #ffffff50"
+                      : hintCooldown > 0
+                      ? "1.5px solid #1e1e1e"
+                      : "1.5px solid #222",
+                    color: hintCell
+                      ? "#ffffff"
+                      : hintCooldown > 0
+                      ? "#555"
+                      : "#9ca3af",
+                    boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
+                    cursor: hintCooldown > 0 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {hintCooldown > 0 ? (
+                    <span className="flex items-center justify-center gap-1.5">
+                      {/* Mini SVG ring */}
+                      <svg width="18" height="18" viewBox="0 0 18 18" className="shrink-0" style={{ transform: "rotate(-90deg)" }}>
+                        <circle cx="9" cy="9" r="7" fill="none" stroke="#2a2a2a" strokeWidth="2.5" />
+                        <circle
+                          cx="9" cy="9" r="7"
+                          fill="none"
+                          stroke="#f5a623"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeDasharray={`${2 * Math.PI * 7}`}
+                          strokeDashoffset={`${2 * Math.PI * 7 * (1 - hintCooldown / 10)}`}
+                          style={{ transition: "stroke-dashoffset 1s linear" }}
+                        />
+                      </svg>
+                      <span className="font-mono text-[#f5a623] font-bold">{hintCooldown}s</span>
+                    </span>
+                  ) : (
+                    `✦ Hint${hintCount > 0 ? ` (${hintCount})` : ""}`
+                  )}
+                </button>
+              </div>
               <button
                 className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"
                 onClick={reset}
