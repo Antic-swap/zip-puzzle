@@ -1,4 +1,25 @@
-import type { RoadmapPhase, ExchangeListing, TokenomicsSlice } from "./token-info-actions";
+// Plain TS file — NO "use server" directive
+// Types and default values — safe to import from both server and client
+
+export interface RoadmapPhase {
+  phase: string;
+  title: string;
+  items: string[];
+  status: "done" | "active" | "upcoming";
+}
+
+export interface ExchangeListing {
+  name: string;
+  type: "CEX" | "DEX";
+  status: "live" | "announced" | "tba";
+  url: string;
+}
+
+export interface TokenomicsSlice {
+  label: string;
+  pct: number;
+  color: string;
+}
 
 export const DEFAULT_ROADMAP: RoadmapPhase[] = [
   {

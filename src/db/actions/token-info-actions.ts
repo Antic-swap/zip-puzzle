@@ -3,48 +3,26 @@
 import { appConfig } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { db } from "@/neynar-db-sdk/db";
-
-export interface TokenInfo {
-  totalSupply: string;         // e.g. "100,000,000"
-  circulatingSupply: string;   // e.g. "10,000,000" or "TBA"
-  tokenPrice: string;          // e.g. "$0.001" or "TBA"
-  tgeDate: string;             // e.g. "TBA" or ISO date string
-  contractAddress: string;     // e.g. "TBA" or "0x..."
-  chain: string;               // e.g. "Base"
-  ticker: string;              // e.g. "ZIP"
-  // Roadmap phases — stored as JSON
-  roadmapJson: string;
-  // Exchange listings — stored as JSON
-  listingsJson: string;
-  // Tokenomics — stored as JSON
-  tokenomicsJson: string;
-}
-
-export interface RoadmapPhase {
-  phase: string;
-  title: string;
-  items: string[];
-  status: "done" | "active" | "upcoming";
-}
-
-export interface ExchangeListing {
-  name: string;
-  type: "CEX" | "DEX";
-  status: "live" | "announced" | "tba";
-  url: string;
-}
-
-export interface TokenomicsSlice {
-  label: string;
-  pct: number;
-  color: string;
-}
-
 import {
   DEFAULT_ROADMAP,
   DEFAULT_LISTINGS,
   DEFAULT_TOKENOMICS,
 } from "./token-info-defaults";
+
+export type { RoadmapPhase, ExchangeListing, TokenomicsSlice } from "./token-info-defaults";
+
+export interface TokenInfo {
+  totalSupply: string;
+  circulatingSupply: string;
+  tokenPrice: string;
+  tgeDate: string;
+  contractAddress: string;
+  chain: string;
+  ticker: string;
+  roadmapJson: string;
+  listingsJson: string;
+  tokenomicsJson: string;
+}
 
 const DEFAULTS: TokenInfo = {
   totalSupply: "100,000,000",
@@ -125,4 +103,3 @@ export async function saveTokenInfo(info: Partial<TokenInfo>): Promise<void> {
       .map(([k, v]) => setVal(k, v!))
   );
 }
-

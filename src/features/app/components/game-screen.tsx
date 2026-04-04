@@ -134,7 +134,7 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
         });
       }
     }
-  }, [phase, elapsedMs, moves, hintCount, level, isDaily, user, onSolved]);
+  }, [phase, elapsedMs, moves, level, isDaily, user, onSolved]);
 
   useEffect(() => {
     solvedCalled.current = false;
