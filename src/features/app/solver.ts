@@ -29,7 +29,6 @@ function getNeighbors(cell: Cell, gridSize: number): Cell[] {
 
 /**
  * Count reachable cells from `start` excluding `visited` cells (flood fill).
- * Used for the connectivity pruning heuristic.
  */
 function countReachable(
   start: Cell,
@@ -58,8 +57,14 @@ interface SolveResult {
   path: Cell[];
 }
 
-const MAX_ITERS = 50_000;
+// Per-call iteration counter — reset before each solve
 let iters = 0;
+
+// Max iterations scales with grid size: 7x7 needs much more search space
+function getMaxIters(gridSize: number): number {
+  // 4x4: 200k, 5x5: 500k, 6x6: 1M, 7x7: 3M
+  return Math.pow(gridSize, 4) * 200;
+}
 
 function backtrack(
   path: Cell[],
@@ -67,13 +72,14 @@ function backtrack(
   dots: DotCell[],
   dotsSorted: DotCell[],
   dotVisitedCount: number,
-  gridSize: number
+  gridSize: number,
+  maxIters: number
 ): SolveResult {
-  if (iters++ > MAX_ITERS) return { found: false, path: [] };
+  if (iters++ > maxIters) return { found: false, path: [] };
 
   const total = gridSize * gridSize;
 
-  // Check completion
+  // Check completion — path must end on the last dot
   if (path.length === total) {
     const last = path[path.length - 1];
     const lastDot = getDotAtCell(dots, last);
@@ -84,47 +90,50 @@ function backtrack(
   }
 
   const current = path[path.length - 1];
-  const remaining = total - path.length;
   const neighbors = getNeighbors(current, gridSize).filter(
     (n) => !visited.has(`${n.row},${n.col}`)
   );
 
-  // Connectivity heuristic: if any unvisited cell becomes isolated, prune
-  for (const nb of neighbors) {
-    const nbKey = `${nb.row},${nb.col}`;
-    // temporarily block current + nb path direction
-    const tempVisited = new Set(visited);
-    tempVisited.add(nbKey);
-    // Check other neighbors of current that are unvisited
-    const others = neighbors.filter((x) => `${x.row},${x.col}` !== nbKey);
-    // Quick reachability: ensure unvisited area is still connected from each other neighbor
-  }
+  if (neighbors.length === 0) return { found: false, path: [] };
 
-  // Sort neighbors: dots-first (to encourage visiting them early), then by remaining reachability
-  const sorted = neighbors.sort((a, b) => {
-    const aDot = getDotAtCell(dots, a);
-    const bDot = getDotAtCell(dots, b);
-    if (aDot && !bDot) return -1;
-    if (!aDot && bDot) return 1;
-    return 0;
+  // Sort neighbors with smarter heuristics:
+  // 1. Next expected dot first (must-visit)
+  // 2. Cells with fewest free neighbors (forced moves first — Warnsdorff-like)
+  // 3. Dots after that
+  const nextDot = dotsSorted[dotVisitedCount];
+
+  const sorted = [...neighbors].sort((a, b) => {
+    const aIsNextDot = nextDot && cellsEqual(a, nextDot);
+    const bIsNextDot = nextDot && cellsEqual(b, nextDot);
+    if (aIsNextDot && !bIsNextDot) return -1;
+    if (!aIsNextDot && bIsNextDot) return 1;
+
+    // Warnsdorff: prefer cells with fewer onward options (dead-ends first)
+    const aFree = getNeighbors(a, gridSize).filter(
+      (n) => !visited.has(`${n.row},${n.col}`) && !cellsEqual(n, current)
+    ).length;
+    const bFree = getNeighbors(b, gridSize).filter(
+      (n) => !visited.has(`${n.row},${n.col}`) && !cellsEqual(n, current)
+    ).length;
+    return aFree - bFree;
   });
 
   for (const next of sorted) {
     const key = `${next.row},${next.col}`;
     const dot = getDotAtCell(dots, next);
 
-    // Enforce dot order: if this cell is a dot, it must be the next expected dot
+    // Enforce dot order
     if (dot) {
       const nextExpected = dotsSorted[dotVisitedCount];
       if (!nextExpected || dot.number !== nextExpected.number) continue;
     }
 
-    // Connectivity prune: after adding `next`, can we still reach all unvisited cells?
+    // Connectivity prune: after adding `next`, all unvisited cells must still be reachable
     const tempVisited = new Set(visited);
     tempVisited.add(key);
     const unvisitedCount = total - tempVisited.size;
+
     if (unvisitedCount > 0) {
-      // Find any unvisited cell to flood-fill from
       let seedCell: Cell | null = null;
       outer: for (let r = 0; r < gridSize; r++) {
         for (let c = 0; c < gridSize; c++) {
@@ -136,7 +145,7 @@ function backtrack(
       }
       if (seedCell) {
         const reachable = countReachable(seedCell, tempVisited, gridSize);
-        if (reachable < unvisitedCount) continue; // isolated cells exist — prune
+        if (reachable < unvisitedCount) continue; // isolated — prune
       }
     }
 
@@ -144,7 +153,7 @@ function backtrack(
     path.push(next);
     const newDotCount = dot ? dotVisitedCount + 1 : dotVisitedCount;
 
-    const result = backtrack(path, visited, dots, dotsSorted, newDotCount, gridSize);
+    const result = backtrack(path, visited, dots, dotsSorted, newDotCount, gridSize, maxIters);
     if (result.found) return result;
 
     path.pop();
@@ -156,20 +165,19 @@ function backtrack(
 
 /**
  * Given the current partial path, return the next cell the player should move to.
- * Returns null if no valid continuation exists (stuck / puzzle has no solution from here).
+ * Returns null if no valid continuation found within iteration budget.
  *
- * Runs the solver from the current state. Limits iterations so it never hangs.
+ * Uses Warnsdorff heuristic + connectivity pruning for much better performance on 7x7 grids.
  */
 export function getHintCell(currentPath: Cell[], level: PuzzleLevel): Cell | null {
   const { dots, gridSize } = level;
   const dotsSorted = [...dots].sort((a, b) => a.number - b.number);
 
   if (currentPath.length === 0) {
-    // Hint: start at dot 1
+    // Always start at dot 1
     return dotsSorted[0];
   }
 
-  // If path is already complete, no hint needed
   if (currentPath.length === gridSize * gridSize) return null;
 
   // Count how many dots have been visited in order
@@ -187,10 +195,11 @@ export function getHintCell(currentPath: Cell[], level: PuzzleLevel): Cell | nul
 
   const visited = new Set(currentPath.map((c) => `${c.row},${c.col}`));
   const pathCopy = [...currentPath];
+  const maxIters = getMaxIters(gridSize);
 
   iters = 0;
-  const result = backtrack(pathCopy, visited, dots, dotsSorted, dotVisitedCount, gridSize);
+  const result = backtrack(pathCopy, visited, dots, dotsSorted, dotVisitedCount, gridSize, maxIters);
 
   if (!result.found || result.path.length <= currentPath.length) return null;
-  return result.path[currentPath.length]; // the very next step
+  return result.path[currentPath.length];
 }

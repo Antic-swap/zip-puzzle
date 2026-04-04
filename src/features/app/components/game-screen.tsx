@@ -53,7 +53,7 @@ function Countdown() {
 }
 
 export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initialLeaderboard }: GameScreenProps) {
-  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
+  const { path, pathSet, phase, moves, elapsedMs, hintCell, hintCount, hintCooldown, reset, undo, requestHint, startDrag, continueDrag, endDrag } =
     useZipGame(level);
   const { data: user } = useFarcasterUser();
   const solvedCalled = useRef(false);
@@ -246,16 +246,32 @@ export function GameScreen({ level, onBack, onSolved, alreadySolvedToday, initia
                 ↩ Undo
               </button>
               <button
-                className="flex-1 py-4 rounded-2xl font-semibold text-sm active:scale-95 transition-all"
+                className="flex-1 py-4 rounded-2xl font-semibold text-sm transition-all"
                 onClick={requestHint}
+                disabled={hintCooldown > 0}
                 style={{
-                  backgroundColor: hintCell ? "#ffffff12" : "#141414",
-                  border: hintCell ? "1.5px solid #ffffff50" : "1.5px solid #222",
-                  color: hintCell ? "#ffffff" : "#9ca3af",
+                  backgroundColor: hintCell
+                    ? "#ffffff12"
+                    : hintCooldown > 0
+                    ? "#0f0f0f"
+                    : "#141414",
+                  border: hintCell
+                    ? "1.5px solid #ffffff50"
+                    : hintCooldown > 0
+                    ? "1.5px solid #1a1a1a"
+                    : "1.5px solid #222",
+                  color: hintCell
+                    ? "#ffffff"
+                    : hintCooldown > 0
+                    ? "#444"
+                    : "#9ca3af",
                   boxShadow: hintCell ? "0 0 12px #ffffff30" : "none",
+                  cursor: hintCooldown > 0 ? "not-allowed" : "pointer",
                 }}
               >
-                ✦ Hint{hintCount > 0 ? ` (${hintCount})` : ""}
+                {hintCooldown > 0
+                  ? `⏳ ${hintCooldown}s`
+                  : `✦ Hint${hintCount > 0 ? ` (${hintCount})` : ""}`}
               </button>
               <button
                 className="flex-1 py-4 rounded-2xl bg-[#141414] border border-[#222] text-gray-300 font-semibold text-sm active:scale-95 transition-transform"

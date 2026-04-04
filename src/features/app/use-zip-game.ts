@@ -47,12 +47,14 @@ export function useZipGame(level: PuzzleLevel) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [hintCell, setHintCell] = useState<Cell | null>(null);
   const [hintCount, setHintCount] = useState(0);
+  const [hintCooldown, setHintCooldown] = useState(0); // seconds remaining on cooldown
 
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDraggingRef = useRef(false);
   const phaseRef = useRef<"idle" | "playing" | "solved">("idle");
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintCooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Keep latest path in a ref so hint callback can read it without stale closure
   const pathRef = useRef<Cell[]>([]);
 
@@ -88,15 +90,33 @@ export function useZipGame(level: PuzzleLevel) {
     setElapsedMs(0);
     setHintCell(null);
     setHintCount(0);
+    setHintCooldown(0);
     startTimeRef.current = null;
     isDraggingRef.current = false;
     pathRef.current = [];
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    if (hintCooldownRef.current) clearInterval(hintCooldownRef.current);
   }, [level.id]);
 
   const clearHint = useCallback(() => {
     setHintCell(null);
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+  }, []);
+
+  const startCooldown = useCallback(() => {
+    const COOLDOWN_SECS = 10;
+    setHintCooldown(COOLDOWN_SECS);
+    if (hintCooldownRef.current) clearInterval(hintCooldownRef.current);
+    let remaining = COOLDOWN_SECS;
+    hintCooldownRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        setHintCooldown(0);
+        if (hintCooldownRef.current) clearInterval(hintCooldownRef.current);
+      } else {
+        setHintCooldown(remaining);
+      }
+    }, 1000);
   }, []);
 
   const reset = useCallback(() => {
@@ -106,10 +126,12 @@ export function useZipGame(level: PuzzleLevel) {
     setMoves(0);
     setElapsedMs(0);
     setHintCell(null);
+    setHintCooldown(0);
     startTimeRef.current = null;
     isDraggingRef.current = false;
     pathRef.current = [];
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    if (hintCooldownRef.current) clearInterval(hintCooldownRef.current);
   }, []);
 
   const undo = useCallback(() => {
@@ -121,20 +143,23 @@ export function useZipGame(level: PuzzleLevel) {
   }, [clearHint]);
 
   const requestHint = useCallback(() => {
+    // Don't allow if on cooldown
+    if (hintCooldown > 0) return;
+
     clearHint();
-    // Run solver on latest path
     const current = pathRef.current;
     const next = getHintCell(current, level);
     if (!next) return;
 
     setHintCell(next);
     setHintCount((c) => c + 1);
+    startCooldown();
 
-    // Auto-dismiss after 2.5s
+    // Auto-dismiss hint highlight after 2.5s
     hintTimerRef.current = setTimeout(() => {
       setHintCell(null);
     }, 2500);
-  }, [level, clearHint]);
+  }, [level, clearHint, startCooldown, hintCooldown]);
 
   const tryAddCell = useCallback(
     (cell: Cell) => {
@@ -234,6 +259,7 @@ export function useZipGame(level: PuzzleLevel) {
     elapsedMs,
     hintCell,
     hintCount,
+    hintCooldown,
     reset,
     undo,
     requestHint,
