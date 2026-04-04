@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { PuzzleLevel } from "../types";
 import { LEVELS, DIFFICULTY_COLORS } from "../levels";
 import { DailyCard } from "./daily-card";
-import { TournamentCard } from "./tournament-card";
+import { TournamentCard, TournamentHistory } from "./tournament-card";
 import { TasksPanel } from "./tasks-panel";
 import { RewardsTracker } from "./rewards-tracker";
 import { NftDetails } from "./nft-details";
@@ -19,7 +19,7 @@ interface LevelSelectProps {
   onOpenAdmin?: () => void;
 }
 
-type Tab = "play" | "earn" | "rewards" | "nft" | "token";
+type Tab = "play" | "earn" | "rewards" | "nft" | "token" | "tournament";
 
 export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerStreak, isCreator, onOpenAdmin }: LevelSelectProps) {
   const [tab, setTab] = useState<Tab>("play");
@@ -101,6 +101,7 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
             { id: "rewards" as const, label: "🎁 Rewards", color: "#a78bfa" },
             { id: "nft" as const, label: "💎 NFT", color: "#c4b5fd" },
             { id: "token" as const, label: "⚡ ZIP", color: "#00f5a0" },
+            { id: "tournament" as const, label: "🏆 Results", color: "#f5a623" },
           ]).map((t) => (
             <button
               key={t.id}
@@ -133,6 +134,10 @@ export function LevelSelect({ onSelect, completedIds, dailySolvedToday, playerSt
       ) : tab === "token" ? (
         <div className="flex-1 overflow-y-auto pb-6">
           <ZipTokenDetails />
+        </div>
+      ) : tab === "tournament" ? (
+        <div className="flex-1 overflow-y-auto pb-6">
+          <TournamentHistory />
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto pb-6">

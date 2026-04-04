@@ -287,6 +287,30 @@ export async function getActiveTournament(): Promise<Tournament | null> {
   } catch { return null; }
 }
 
+// Ended / distributed tournaments for history
+export async function listEndedTournaments(limit = 10): Promise<Tournament[]> {
+  await ensureTables();
+  try {
+    const rows = await db.select().from(tournaments)
+      .where(sql`status IN ('ended', 'distributed')`)
+      .orderBy(desc(tournaments.startsAt))
+      .limit(limit);
+    return rows.map(toTournament);
+  } catch { return []; }
+}
+
+// Auto-promote open tournament to live when start time has passed
+export async function autoPromoteToLive(): Promise<{ promoted: boolean; id?: string }> {
+  await ensureTables();
+  try {
+    const rows = await db.update(tournaments)
+      .set({ status: "live", updatedAt: new Date() })
+      .where(sql`status = 'open' AND starts_at <= NOW()`)
+      .returning({ id: tournaments.id });
+    return rows[0] ? { promoted: true, id: rows[0].id } : { promoted: false };
+  } catch { return { promoted: false }; }
+}
+
 // ── Entry management ─────────────────────────────────────────────────────────
 
 export async function getTournamentEntries(tournamentId: string): Promise<TournamentEntry[]> {

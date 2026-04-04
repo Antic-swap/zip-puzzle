@@ -1,21 +1,26 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import { useAccount, useSendTransaction, useWaitForTransactionReceipt } from "wagmi";
 import { parseEther } from "viem";
-import { getActiveTournament, getEntryByFid, type Tournament, type TournamentEntry } from "@/db/actions/tournament-actions";
+import {
+  getActiveTournament,
+  getEntryByFid,
+  listEndedTournaments,
+  type Tournament,
+  type TournamentEntry,
+} from "@/db/actions/tournament-actions";
 import { ZipGrid } from "./zip-grid";
 import { useZipGame } from "@/features/app/use-zip-game";
 import type { Cell, PuzzleLevel } from "@/features/app/types";
 
-const NEON_COLORS = ["#00f5a0","#f5a623","#ff4d6d","#a78bfa","#38bdf8","#fbbf24","#34d399","#fb7185"];
-const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const NEON_COLORS = ["#00f5a0", "#f5a623", "#ff4d6d", "#a78bfa", "#38bdf8", "#fbbf24", "#34d399", "#fb7185"];
 
 function useCountdown(target: Date | null) {
   const [ms, setMs] = useState(0);
   useEffect(() => {
-    if (!target) return;
+    if (!target) { setMs(0); return; }
     const tick = () => setMs(Math.max(0, target.getTime() - Date.now()));
     tick();
     const id = setInterval(tick, 500);
@@ -24,7 +29,7 @@ function useCountdown(target: Date | null) {
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
   const s = Math.floor((ms % 60000) / 1000);
-  return { ms, str: `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}` };
+  return { ms, str: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` };
 }
 
 function fmt(ms: number) {
@@ -32,7 +37,7 @@ function fmt(ms: number) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-// ── Tournament game screen ────────────────────────────────────────────────────
+// ── Tournament game screen ─────────────────────────────────────────────────
 
 function TournamentGame({
   tournament,
@@ -80,7 +85,6 @@ function TournamentGame({
         </div>
       </div>
 
-      {/* Progress */}
       <div className="grid grid-cols-3 gap-2">
         {[
           { label: "Filled", value: `${path.length}/${total}` },
@@ -94,7 +98,6 @@ function TournamentGame({
         ))}
       </div>
 
-      {/* Solved banner */}
       {solved && (
         <div className="rounded-2xl px-4 py-5 text-center space-y-2"
           style={{ background: "linear-gradient(135deg, #00f5a012, #00f5a006)", border: "1.5px solid #00f5a040" }}>
@@ -105,7 +108,6 @@ function TournamentGame({
         </div>
       )}
 
-      {/* Grid */}
       {!solved && (
         <>
           <div className="rounded-2xl p-3" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
@@ -130,7 +132,7 @@ function TournamentGame({
   );
 }
 
-// ── Join flow (pay entry fee) ─────────────────────────────────────────────────
+// ── Join flow ─────────────────────────────────────────────────────────────
 
 function JoinFlow({
   tournament,
@@ -149,11 +151,9 @@ function JoinFlow({
   const isUsdc = tournament.currency === "USDC";
   const feeDisplay = `${tournament.entryFee} ${tournament.currency}`;
 
-  // ETH payment via wagmi
   const { sendTransaction, data: txData } = useSendTransaction();
   const { isSuccess: txConfirmed } = useWaitForTransactionReceipt({ hash: txData });
 
-  // For ETH: send native tx; for USDC: guide user to approve manually (simple flow)
   const handlePay = async () => {
     if (!address) { setErrMsg("No wallet connected"); setStep("error"); return; }
     if (!user?.fid) { setErrMsg("Not logged in"); setStep("error"); return; }
@@ -163,18 +163,10 @@ function JoinFlow({
       const serverWallet = process.env.NEXT_PUBLIC_TREASURY_ADDRESS ?? process.env.NEXT_PUBLIC_SERVER_WALLET_ADDRESS ?? "";
       if (!serverWallet) { setErrMsg("Treasury address not configured"); setStep("error"); return; }
 
-      let txHash: string | undefined;
-
       if (!isUsdc) {
-        // ETH payment
-        sendTransaction({
-          to: serverWallet as `0x${string}`,
-          value: parseEther(tournament.entryFee),
-        });
-        // tx hash comes async — handle in useEffect below
+        sendTransaction({ to: serverWallet as `0x${string}`, value: parseEther(tournament.entryFee) });
         return;
       } else {
-        // USDC: direct API join (user must have approved manually or we record as pending)
         const res = await fetch("/api/tournament/join", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -185,7 +177,6 @@ function JoinFlow({
             displayName: user.displayName,
             avatarUrl: user.pfpUrl,
             walletAddress: address,
-            txHash: undefined,
           }),
         });
         const data = await res.json();
@@ -198,11 +189,8 @@ function JoinFlow({
     }
   };
 
-  // Watch for ETH tx confirmation
   useEffect(() => {
     if (!txData || !user?.fid || !address) return;
-    const hash = txData;
-    // Register join with tx hash
     fetch("/api/tournament/join", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -213,7 +201,7 @@ function JoinFlow({
         displayName: user.displayName,
         avatarUrl: user.pfpUrl,
         walletAddress: address,
-        txHash: hash,
+        txHash: txData,
       }),
     }).then((r) => r.json()).then((data) => {
       if (data.success) { setStep("done"); onJoined(); }
@@ -223,7 +211,7 @@ function JoinFlow({
 
   const splits = [
     { label: "🥇 Rank 1", pct: tournament.splitRank1, color: "#f5a623" },
-    { label: "🥈 Rank 2", pct: tournament.splitRank2, color: "#888" },
+    { label: "🥈 Rank 2", pct: tournament.splitRank2, color: "#9ca3af" },
     { label: "🥉 Rank 3", pct: tournament.splitRank3, color: "#cd7f32" },
     { label: "🏦 Treasury", pct: tournament.splitTreasury, color: NEON_COLORS[3] },
   ];
@@ -260,7 +248,6 @@ function JoinFlow({
         </div>
       </div>
 
-      {/* Fee highlight */}
       <div className="rounded-2xl p-5 text-center"
         style={{ background: "linear-gradient(135deg, #a78bfa15, #a78bfa06)", border: "1.5px solid #a78bfa50" }}>
         <div className="text-gray-400 text-xs mb-1">Entry Fee</div>
@@ -268,7 +255,6 @@ function JoinFlow({
         <div className="text-gray-500 text-xs mt-1">{tournament.currency} on Base</div>
       </div>
 
-      {/* Prize pool */}
       <div className="rounded-2xl p-4" style={{ backgroundColor: "#141414", border: "1px solid #222" }}>
         <div className="text-gray-500 text-xs font-bold tracking-widest mb-3">PRIZE DISTRIBUTION</div>
         <div className="space-y-2">
@@ -281,7 +267,6 @@ function JoinFlow({
         </div>
       </div>
 
-      {/* Rules */}
       <div className="rounded-xl px-4 py-3" style={{ backgroundColor: "#141414", border: "1px solid #222" }}>
         <div className="text-gray-400 text-xs leading-relaxed space-y-1">
           <div>• Solve the puzzle as fast as possible</div>
@@ -294,7 +279,7 @@ function JoinFlow({
       <button onClick={handlePay}
         className="w-full py-4 rounded-2xl font-black text-base transition-all active:scale-95"
         style={{ background: "linear-gradient(135deg, #a78bfa, #7c3aed)", color: "#fff", border: "none", boxShadow: "0 4px 20px #a78bfa40" }}>
-        💳 Pay {feeDisplay} &amp; Join
+        Pay {feeDisplay} &amp; Join
       </button>
       <button onClick={onCancel} className="w-full py-2.5 rounded-2xl font-bold text-sm"
         style={{ backgroundColor: "transparent", border: "1px solid #222", color: "#555" }}>Cancel</button>
@@ -302,7 +287,86 @@ function JoinFlow({
   );
 }
 
-// ── Main tournament card ──────────────────────────────────────────────────────
+// ── Tournament history ─────────────────────────────────────────────────────
+
+export function TournamentHistory() {
+  const [history, setHistory] = useState<Tournament[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    listEndedTournaments(20).then((t) => { setHistory(t); setLoaded(false); setLoaded(true); });
+  }, []);
+
+  if (!loaded) return (
+    <div className="space-y-3 px-4 pt-2">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="rounded-2xl animate-pulse" style={{ backgroundColor: "#141414", height: 80 }} />
+      ))}
+    </div>
+  );
+
+  if (history.length === 0) return (
+    <div className="flex flex-col items-center justify-center py-16 px-4 text-center gap-3">
+      <div className="text-4xl">🏆</div>
+      <div className="text-white font-bold text-base">No past tournaments yet</div>
+      <div className="text-gray-500 text-sm">Completed tournaments will appear here with results.</div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3 px-4 pt-2 pb-6">
+      <div className="text-xs font-bold tracking-widest text-gray-500 px-1 pt-2">PAST TOURNAMENTS</div>
+      {history.map((t) => {
+        const distributed = t.status === "distributed";
+        const pool = parseFloat(t.totalPool).toFixed(4);
+        return (
+          <div key={t.id} className="rounded-2xl p-4"
+            style={{ backgroundColor: "#141414", border: `1.5px solid ${distributed ? "#00f5a030" : "#222"}` }}>
+            <div className="flex items-start justify-between mb-2">
+              <div className="flex-1 min-w-0 mr-3">
+                <div className="text-white font-bold text-sm truncate">{t.title}</div>
+                <div className="text-gray-500 text-xs mt-0.5">
+                  {new Date(t.startsAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
+                </div>
+              </div>
+              <div className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${distributed ? "text-[#00f5a0]" : "text-gray-500"}`}
+                style={{ backgroundColor: distributed ? "#00f5a015" : "#1a1a1a", border: `1px solid ${distributed ? "#00f5a040" : "#333"}` }}>
+                {distributed ? "Prizes Sent ✓" : "Ended"}
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <div>
+                <div className="text-white text-sm font-black">{pool}</div>
+                <div className="text-gray-600 text-xs">{t.currency} pool</div>
+              </div>
+              <div>
+                <div className="text-white text-sm font-black">{t.participantCount}</div>
+                <div className="text-gray-600 text-xs">players</div>
+              </div>
+              <div>
+                <div className="text-white text-sm font-black">{Math.floor(t.durationSeconds / 60)}m</div>
+                <div className="text-gray-600 text-xs">duration</div>
+              </div>
+            </div>
+            {/* Prize bar */}
+            <div className="flex gap-0.5 mt-3 rounded-lg overflow-hidden h-2">
+              {[
+                { pct: t.splitRank1, color: "#f5a623" },
+                { pct: t.splitRank2, color: "#9ca3af" },
+                { pct: t.splitRank3, color: "#cd7f32" },
+                { pct: t.splitTreasury, color: "#374151" },
+              ].map(({ pct, color }, i) => (
+                <div key={i} style={{ flex: pct, backgroundColor: color }} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Main tournament card ──────────────────────────────────────────────────
 
 interface TournamentCardProps {
   onPlayTournament: (level: PuzzleLevel & { tournamentId: string }) => void;
@@ -314,6 +378,7 @@ export function TournamentCard({ onPlayTournament }: TournamentCardProps) {
   const [entry, setEntry] = useState<TournamentEntry | null>(null);
   const [view, setView] = useState<"card" | "join" | "game">("card");
   const [loaded, setLoaded] = useState(false);
+  const autoPromotedRef = useRef(false);
 
   const load = useCallback(async () => {
     const t = await getActiveTournament();
@@ -327,33 +392,55 @@ export function TournamentCard({ onPlayTournament }: TournamentCardProps) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Auto-promote open → live when start time passes
+  useEffect(() => {
+    if (!tournament || tournament.status !== "open" || autoPromotedRef.current) return;
+    const startsAt = new Date(tournament.startsAt).getTime();
+    const delay = startsAt - Date.now();
+
+    if (delay <= 0) {
+      // Already past start time — promote now
+      autoPromotedRef.current = true;
+      fetch("/api/tournament/auto-promote", { method: "POST" }).then(() => load());
+    } else {
+      // Schedule promotion at exact start time
+      const timer = setTimeout(() => {
+        autoPromotedRef.current = true;
+        fetch("/api/tournament/auto-promote", { method: "POST" }).then(() => load());
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+  }, [tournament, load]);
+
   // ── All hooks must come before any conditional returns ──
   const now = Date.now();
   const startsAt = tournament ? new Date(tournament.startsAt).getTime() : 0;
   const endsAt = tournament ? startsAt + tournament.durationSeconds * 1000 : 0;
-  // Status-first logic: trust DB status over raw time calculations
-  // This prevents showing "ended" when admin hasn't explicitly closed the tournament
+  // Trust DB status — admin controls state explicitly
   const isEnded = tournament ? (tournament.status === "ended" || tournament.status === "distributed") : false;
-  const isLive = tournament ? (tournament.status === "live") : false;
-  const isUpcoming = tournament && !isLive && !isEnded ? now < startsAt : false;
-  const hasJoined = !!entry && entry.paymentStatus === "confirmed";
-  const hasSolved = !!entry?.solvedAt;
+  const isLive = tournament ? tournament.status === "live" : false;
+  const isOpen = tournament ? tournament.status === "open" : false;
+  const isUpcoming = isOpen && now < startsAt;
+  const canJoin = isOpen || isLive;
   const countdownTarget = !tournament ? null : isUpcoming ? new Date(startsAt) : isLive ? new Date(endsAt) : null;
   const countdown = useCountdown(countdownTarget);
 
+  const hasJoined = !!entry && entry.paymentStatus === "confirmed";
+  const hasSolved = !!entry?.solvedAt;
+
   if (!loaded) return (
-    <div className="mx-4 mb-5 rounded-2xl animate-pulse" style={{ backgroundColor: "#141414", height: 100 }} />
+    <div className="mx-4 mb-5 rounded-2xl animate-pulse" style={{ backgroundColor: "#141414", height: 120 }} />
   );
   if (!tournament) return null;
 
-  if (view === "join" && tournament) return (
+  if (view === "join") return (
     <div className="mx-4 mb-5">
       <JoinFlow tournament={tournament} onCancel={() => setView("card")}
         onJoined={() => { load(); setView("card"); }} />
     </div>
   );
 
-  if (view === "game" && tournament && hasJoined && !hasSolved) return (
+  if (view === "game" && hasJoined && !hasSolved) return (
     <div className="mx-4 mb-5">
       <TournamentGame tournament={tournament}
         onBack={() => setView("card")}
@@ -371,86 +458,113 @@ export function TournamentCard({ onPlayTournament }: TournamentCardProps) {
     </div>
   );
 
-  const borderColor = isLive ? "#a78bfa" : isUpcoming ? "#38bdf8" : "#555";
-  const tagColor = isLive ? "#a78bfa" : isUpcoming ? "#38bdf8" : "#555";
-  const tagLabel = isLive ? "LIVE" : isUpcoming ? "UPCOMING" : isEnded ? "ENDED" : tournament.status.toUpperCase();
+  const accentColor = isLive ? "#a78bfa" : isOpen ? "#00f5a0" : "#555";
+  const tagLabel = isLive ? "LIVE" : isUpcoming ? "UPCOMING" : isOpen ? "OPEN" : isEnded ? "ENDED" : tournament.status.toUpperCase();
+  const pool = parseFloat(tournament.totalPool).toFixed(4);
 
   return (
     <div className="mx-4 mb-5">
-      <div className="rounded-2xl p-5"
-        style={{ background: `linear-gradient(135deg, ${borderColor}12, ${borderColor}05)`, border: `1.5px solid ${borderColor}50`, boxShadow: `0 0 24px ${borderColor}15` }}>
+      <div className="rounded-2xl overflow-hidden"
+        style={{ background: `linear-gradient(135deg, ${accentColor}12, ${accentColor}04)`, border: `1.5px solid ${accentColor}50`, boxShadow: `0 0 24px ${accentColor}10` }}>
 
-        {/* Tag + title */}
-        <div className="flex items-start justify-between mb-3">
-          <div>
-            <div className="text-xs font-bold tracking-widest mb-0.5" style={{ color: tagColor }}>🏆 {tagLabel} TOURNAMENT</div>
-            <div className="text-white font-bold text-base">{tournament.title}</div>
-            <div className="text-gray-500 text-xs mt-0.5">
-              {tournament.entryFee} {tournament.currency} entry · {tournament.participantCount} players
-            </div>
-          </div>
-          {(isUpcoming || isLive) && (
-            <div className="text-right shrink-0 ml-3">
-              <div className="text-gray-500 text-xs">{isUpcoming ? "Starts in" : "Ends in"}</div>
-              <div className="font-mono text-sm font-black" style={{ color: isLive && countdown.ms < 60000 ? "#ff4d6d" : tagColor }}>
-                {countdown.str}
+        {/* Top accent strip */}
+        {(isLive || isOpen) && (
+          <div className="h-0.5 w-full" style={{ background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)` }} />
+        )}
+
+        <div className="p-5">
+          {/* Header row */}
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex-1 min-w-0 mr-3">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-black tracking-widest px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: `${accentColor}20`, color: accentColor, border: `1px solid ${accentColor}40` }}>
+                  {tagLabel}
+                </span>
+                {isLive && (
+                  <span className="flex items-center gap-1 text-xs text-[#ff4d6d]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d6d] animate-pulse inline-block" />
+                    Live
+                  </span>
+                )}
               </div>
+              <div className="text-white font-black text-base leading-tight">{tournament.title}</div>
             </div>
-          )}
-        </div>
-
-        {/* Prize pool bar */}
-        <div className="flex gap-1 mb-4">
-          {[
-            { pct: tournament.splitRank1, color: "#f5a623", label: `🥇 ${tournament.splitRank1}%` },
-            { pct: tournament.splitRank2, color: "#9ca3af", label: `🥈 ${tournament.splitRank2}%` },
-            { pct: tournament.splitRank3, color: "#cd7f32", label: `🥉 ${tournament.splitRank3}%` },
-            { pct: tournament.splitTreasury, color: "#374151", label: `🏦 ${tournament.splitTreasury}%` },
-          ].map(({ pct, color, label }) => (
-            <div key={label} className="flex items-center justify-center rounded-lg text-xs font-bold text-white py-1.5"
-              style={{ flex: pct, backgroundColor: color, fontSize: 9 }}>
-              {pct >= 15 ? label : ""}
-            </div>
-          ))}
-        </div>
-
-        {/* Pool */}
-        <div className="flex items-center justify-between mb-4 px-1">
-          <div className="text-gray-500 text-xs">Prize Pool</div>
-          <div className="font-black text-white text-sm">{parseFloat(tournament.totalPool).toFixed(4)} {tournament.currency}</div>
-        </div>
-
-        {/* CTA */}
-        {isEnded ? (
-          <div className="py-3 rounded-xl text-sm font-bold text-center"
-            style={{ backgroundColor: "#141414", border: "1px solid #333", color: "#555" }}>
-            {tournament.status === "distributed" ? "Prizes distributed ✓" : "Tournament ended"}
+            {(isUpcoming || isLive) && (
+              <div className="text-right shrink-0">
+                <div className="text-gray-500 text-xs">{isUpcoming ? "Starts in" : "Ends in"}</div>
+                <div className="font-mono text-sm font-black" style={{ color: isLive && countdown.ms < 60000 ? "#ff4d6d" : accentColor }}>
+                  {countdown.str}
+                </div>
+              </div>
+            )}
           </div>
-        ) : hasJoined ? (
-          hasSolved ? (
+
+          {/* Stats row: entry fee · participants · prize pool */}
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            {[
+              { label: "Entry", value: `${tournament.entryFee} ${tournament.currency}` },
+              { label: "Players", value: String(tournament.participantCount) },
+              { label: "Prize Pool", value: `${pool} ${tournament.currency}` },
+            ].map(({ label, value }) => (
+              <div key={label} className="rounded-xl py-2.5 px-2 text-center"
+                style={{ backgroundColor: "#0d0d0d", border: "1px solid #1e1e1e" }}>
+                <div className="text-white text-xs font-black leading-tight">{value}</div>
+                <div className="text-gray-600 text-xs mt-0.5">{label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Prize split bar */}
+          <div className="mb-1 flex gap-0.5 rounded-lg overflow-hidden h-2">
+            {[
+              { pct: tournament.splitRank1, color: "#f5a623" },
+              { pct: tournament.splitRank2, color: "#9ca3af" },
+              { pct: tournament.splitRank3, color: "#cd7f32" },
+              { pct: tournament.splitTreasury, color: "#374151" },
+            ].map(({ pct, color }, i) => (
+              <div key={i} style={{ flex: pct, backgroundColor: color }} />
+            ))}
+          </div>
+          <div className="flex gap-3 mb-4 text-xs text-gray-600">
+            <span style={{ color: "#f5a623" }}>🥇 {tournament.splitRank1}%</span>
+            <span style={{ color: "#9ca3af" }}>🥈 {tournament.splitRank2}%</span>
+            <span style={{ color: "#cd7f32" }}>🥉 {tournament.splitRank3}%</span>
+            <span style={{ color: "#555" }}>🏦 {tournament.splitTreasury}%</span>
+          </div>
+
+          {/* CTA */}
+          {isEnded ? (
             <div className="py-3 rounded-xl text-sm font-bold text-center"
-              style={{ backgroundColor: "#00f5a015", border: "1.5px solid #00f5a040", color: "#00f5a0" }}>
-              ✓ Solved! Waiting for results...
+              style={{ backgroundColor: "#141414", border: "1px solid #333", color: "#555" }}>
+              {tournament.status === "distributed" ? "Prizes distributed ✓" : "Tournament ended"}
             </div>
-          ) : isLive ? (
-            <button onClick={() => setView("game")}
+          ) : hasJoined ? (
+            hasSolved ? (
+              <div className="py-3 rounded-xl text-sm font-bold text-center"
+                style={{ backgroundColor: "#00f5a015", border: "1.5px solid #00f5a040", color: "#00f5a0" }}>
+                ✓ Solved! Waiting for results...
+              </div>
+            ) : isLive ? (
+              <button onClick={() => setView("game")}
+                className="w-full py-3.5 rounded-xl font-black text-sm transition-all active:scale-95"
+                style={{ background: "linear-gradient(135deg, #a78bfa, #7c3aed)", color: "#fff", border: "none", boxShadow: "0 4px 16px #a78bfa40" }}>
+                ▶ Solve Now
+              </button>
+            ) : (
+              <div className="py-3 rounded-xl text-sm font-bold text-center"
+                style={{ backgroundColor: "#00f5a015", border: "1.5px solid #00f5a040", color: "#00f5a0" }}>
+                ✓ Joined — puzzle unlocks soon
+              </div>
+            )
+          ) : canJoin ? (
+            <button onClick={() => setView("join")}
               className="w-full py-3.5 rounded-xl font-black text-sm transition-all active:scale-95"
-              style={{ background: "linear-gradient(135deg, #a78bfa, #7c3aed)", color: "#fff", border: "none", boxShadow: "0 4px 16px #a78bfa40" }}>
-              ▶ Solve Now
+              style={{ background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`, color: "#000", border: "none", boxShadow: `0 4px 16px ${accentColor}30` }}>
+              Join for {tournament.entryFee} {tournament.currency}
             </button>
-          ) : (
-            <div className="py-3 rounded-xl text-sm font-bold text-center"
-              style={{ backgroundColor: "#38bdf815", border: "1.5px solid #38bdf840", color: "#38bdf8" }}>
-              ✓ Joined — puzzle unlocks {new Date(startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </div>
-          )
-        ) : isLive || isUpcoming ? (
-          <button onClick={() => setView("join")}
-            className="w-full py-3.5 rounded-xl font-black text-sm transition-all active:scale-95"
-            style={{ background: `linear-gradient(135deg, ${tagColor}, ${tagColor}cc)`, color: "#000", border: "none" }}>
-            Join for {tournament.entryFee} {tournament.currency}
-          </button>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );
