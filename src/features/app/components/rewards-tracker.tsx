@@ -1,5 +1,7 @@
 "use client";
 
+// rewards-tracker.tsx — v3 cache-bust rewrite
+
 import { useEffect, useState } from "react";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/mini";
 import { getPlayerRewards } from "@/db/actions/reward-actions";
@@ -26,11 +28,11 @@ type PlayerRewards = {
 };
 
 const REWARD_LABELS: Record<string, { label: string; color: string; icon: string }> = {
-  zip_daily:  { label: "Daily ZIP",       color: "#f5a623", icon: "⚡" },
-  zip_weekly: { label: "Weekly ZIP",      color: "#f5a623", icon: "⚡" },
-  zip_task:   { label: "Task ZIP",        color: "#f5a623", icon: "⚡" },
-  usdc_custom:{ label: "USDC Reward",     color: "#00f5a0", icon: "💵" },
-  nft_weekly: { label: "OG Champion NFT", color: "#a78bfa", icon: "🏆" },
+  zip_daily:   { label: "Daily ZIP",       color: "#f5a623", icon: "⚡" },
+  zip_weekly:  { label: "Weekly ZIP",      color: "#f5a623", icon: "⚡" },
+  zip_task:    { label: "Task ZIP",        color: "#f5a623", icon: "⚡" },
+  usdc_custom: { label: "USDC Reward",     color: "#00f5a0", icon: "💵" },
+  nft_weekly:  { label: "OG Champion NFT", color: "#a78bfa", icon: "🏆" },
 };
 
 const TASK_LABELS: Record<string, { label: string; zip: number }> = {
@@ -97,12 +99,9 @@ export function RewardsTracker() {
     );
   }
 
-  const taskZip = (data?.tasks ?? []).reduce((sum, t) => {
-    return sum + (TASK_LABELS[t]?.zip ?? 0);
-  }, 0);
+  const taskZip = (data?.tasks ?? []).reduce((sum, t) => sum + (TASK_LABELS[t]?.zip ?? 0), 0);
 
   const filteredHistory = (data?.history ?? []).filter((r) => {
-    if (filter === "all") return true;
     if (filter === "zip") return r.rewardType.startsWith("zip");
     if (filter === "usdc") return r.rewardType.startsWith("usdc");
     if (filter === "nft") return r.rewardType === "nft_weekly";
@@ -114,29 +113,12 @@ export function RewardsTracker() {
       <WhitelistCampaign />
 
       <div className="px-4 space-y-4">
-        {/* Stats */}
         <div className="flex gap-2 pt-1">
-          <StatCard
-            icon="⚡"
-            label="ZIP Earned"
-            value={`${(data?.totals.zipSent ?? 0) + taskZip}`}
-            color="#f5a623"
-          />
-          <StatCard
-            icon="💵"
-            label="USDC Won"
-            value={`$${data?.totals.usdcSent.toFixed(2) ?? "0.00"}`}
-            color="#00f5a0"
-          />
-          <StatCard
-            icon="🏆"
-            label="OG NFTs"
-            value={String(data?.totals.nftsReceived ?? 0)}
-            color="#a78bfa"
-          />
+          <StatCard icon="⚡" label="ZIP Earned" value={String((data?.totals.zipSent ?? 0) + taskZip)} color="#f5a623" />
+          <StatCard icon="💵" label="USDC Won" value={`$${data?.totals.usdcSent.toFixed(2) ?? "0.00"}`} color="#00f5a0" />
+          <StatCard icon="🏆" label="OG NFTs" value={String(data?.totals.nftsReceived ?? 0)} color="#a78bfa" />
         </div>
 
-        {/* Weekly standing */}
         {data?.weekScore && (
           <div
             className="rounded-2xl p-4"
@@ -162,7 +144,6 @@ export function RewardsTracker() {
           </div>
         )}
 
-        {/* Task completion */}
         <div
           className="rounded-2xl p-4"
           style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}
@@ -201,7 +182,6 @@ export function RewardsTracker() {
           </div>
         </div>
 
-        {/* Reward history */}
         <div>
           <div className="flex items-center gap-2 mb-3">
             <div className="text-xs font-bold tracking-widest text-gray-500">REWARD HISTORY</div>
@@ -238,11 +218,7 @@ export function RewardsTracker() {
           ) : (
             <div className="space-y-2">
               {filteredHistory.map((row) => {
-                const meta = REWARD_LABELS[row.rewardType] ?? {
-                  label: row.rewardType,
-                  color: "#888",
-                  icon: "🎁",
-                };
+                const meta = REWARD_LABELS[row.rewardType] ?? { label: row.rewardType, color: "#888", icon: "🎁" };
                 const isPending = row.status === "pending";
                 const isFailed = row.status === "failed";
                 return (
@@ -264,28 +240,22 @@ export function RewardsTracker() {
                       <div className="text-white text-sm font-semibold">{meta.label}</div>
                       <div className="text-gray-600 text-xs">
                         {formatDate(row.createdAt)}
-                        {row.note && (
-                          <span className="ml-1.5 text-gray-500">· {row.note}</span>
-                        )}
+                        {row.note && <span className="ml-1.5 text-gray-500">· {row.note}</span>}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
                       {row.amount && (
                         <div className="font-bold text-sm" style={{ color: meta.color }}>
-                          {row.rewardType.startsWith("usdc") ? `$${row.amount}` : `${row.amount}`}
+                          {row.rewardType.startsWith("usdc") ? `$${row.amount}` : row.amount}
                           {row.rewardType.startsWith("zip") ? " ZIP" : ""}
                         </div>
                       )}
                       {row.rewardType === "nft_weekly" && (
-                        <div className="font-bold text-sm" style={{ color: meta.color }}>
-                          1 NFT
-                        </div>
+                        <div className="font-bold text-sm" style={{ color: meta.color }}>1 NFT</div>
                       )}
                       <div
                         className="text-xs mt-0.5"
-                        style={{
-                          color: isFailed ? "#ff4d6d" : isPending ? "#888" : "#00f5a0",
-                        }}
+                        style={{ color: isFailed ? "#ff4d6d" : isPending ? "#888" : "#00f5a0" }}
                       >
                         {isFailed ? "failed" : isPending ? "pending" : "sent ✓"}
                       </div>
