@@ -47,10 +47,11 @@ interface PathSVGProps {
   dots: DotCell[];
   cellSize: number;
   gap: number;
+  gridSize: number;
 }
 
-function PathSVG({ path, dots, cellSize, gap }: PathSVGProps) {
-  if (path.length < 2) return null;
+function PathSVG({ path, dots, cellSize, gap, gridSize }: PathSVGProps) {
+  if (path.length < 2 || cellSize === 0) return null;
 
   const offset = cellSize / 2;
   const thickness = Math.max(cellSize * 0.36, 8);
@@ -71,8 +72,7 @@ function PathSVG({ path, dots, cellSize, gap }: PathSVGProps) {
   }
   segments.push({ cells: currentCells, color: currentColor });
 
-  const gridDots = dots.length;
-  const totalSize = cellSize * gridDots + gap * (gridDots - 1);
+  const totalSize = cellSize * gridSize + gap * (gridSize - 1);
 
   return (
     <svg
@@ -136,7 +136,7 @@ export function ZipGrid({
 }: ZipGridProps) {
   const { gridSize, dots } = level;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState(56);
+  const [cellSize, setCellSize] = useState(0);
   const gap = 4;
 
   // Measure actual container to get real cell size for SVG alignment
@@ -225,7 +225,7 @@ export function ZipGrid({
         className="absolute inset-0 pointer-events-none"
         style={{ zIndex: 10 }}
       >
-        <PathSVG path={path} dots={dots} cellSize={cellSize} gap={gap} />
+        <PathSVG path={path} dots={dots} cellSize={cellSize} gap={gap} gridSize={gridSize} />
       </div>
 
       {Array.from({ length: gridSize }, (_, row) =>
