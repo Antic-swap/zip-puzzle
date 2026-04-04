@@ -17,10 +17,20 @@ import {
   setMintDate,
   type MintConfig,
 } from "@/db/actions/mint-config-actions";
+import {
+  getTokenInfo,
+  saveTokenInfo,
+  DEFAULT_ROADMAP,
+  DEFAULT_LISTINGS,
+  DEFAULT_TOKENOMICS,
+  type TokenInfo,
+  type RoadmapPhase,
+  type ExchangeListing,
+} from "@/db/actions/token-info-actions";
 import { getWeekKey } from "@/features/app/token-config";
 import { SOCIAL } from "@/features/app/token-config";
 
-type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft";
+type Tab = "weekly" | "players" | "rewards" | "send" | "whitelist" | "nft" | "zip";
 
 interface Player {
   fid: number;
@@ -96,8 +106,19 @@ export default function AdminPanel() {
   const [mintSaving, setMintSaving] = useState(false);
   const [wlPriceInput, setWlPriceInput] = useState("0.0005");
   const [pubPriceInput, setPubPriceInput] = useState("0.002");
-  // datetime-local value: "YYYY-MM-DDTHH:MM"
   const [mintDateInput, setMintDateInput] = useState("2026-04-19T18:00");
+
+  // ZIP token info state
+  const [tokenInfo, setTokenInfo] = useState<TokenInfo | null>(null);
+  const [tokenSaving, setTokenSaving] = useState(false);
+  const [tInput, setTInput] = useState({
+    tokenPrice: "TBA",
+    tgeDate: "TBA",
+    circulatingSupply: "TBA",
+    contractAddress: "TBA",
+  });
+  const [roadmap, setRoadmap] = useState<RoadmapPhase[]>(DEFAULT_ROADMAP);
+  const [listings, setListings] = useState<ExchangeListing[]>(DEFAULT_LISTINGS);
 
   // Send USDC form
   const [selectedFid, setSelectedFid] = useState<number | null>(null);
@@ -134,10 +155,55 @@ export default function AdminPanel() {
     setMintConfig(mc);
     setWlPriceInput(mc.wlPriceEth.toString());
     setPubPriceInput(mc.publicPriceEth.toString());
-    // Convert ISO to datetime-local format (strip seconds)
     setMintDateInput(mc.mintDateIso.slice(0, 16));
+
+    const ti = await getTokenInfo();
+    setTokenInfo(ti);
+    setTInput({
+      tokenPrice: ti.tokenPrice,
+      tgeDate: ti.tgeDate,
+      circulatingSupply: ti.circulatingSupply,
+      contractAddress: ti.contractAddress,
+    });
+    setRoadmap(ti.roadmapJson ? JSON.parse(ti.roadmapJson) : DEFAULT_ROADMAP);
+    setListings(ti.listingsJson ? JSON.parse(ti.listingsJson) : DEFAULT_LISTINGS);
+
     setLoading(false);
   }, [weekKey]);
+
+  const saveToken = async () => {
+    setTokenSaving(true);
+    try {
+      await saveTokenInfo({
+        tokenPrice: tInput.tokenPrice,
+        tgeDate: tInput.tgeDate,
+        circulatingSupply: tInput.circulatingSupply,
+        contractAddress: tInput.contractAddress,
+        roadmapJson: JSON.stringify(roadmap),
+        listingsJson: JSON.stringify(listings),
+      });
+      showToast("ZIP token info saved ✓", true);
+    } catch {
+      showToast("Failed to save token info", false);
+    }
+    setTokenSaving(false);
+  };
+
+  const cycleListingStatus = (idx: number) => {
+    const order: ExchangeListing["status"][] = ["tba", "announced", "live"];
+    setListings((prev) => prev.map((l, i) => i === idx
+      ? { ...l, status: order[(order.indexOf(l.status) + 1) % order.length] }
+      : l
+    ));
+  };
+
+  const cycleRoadmapStatus = (idx: number) => {
+    const order: RoadmapPhase["status"][] = ["upcoming", "active", "done"];
+    setRoadmap((prev) => prev.map((p, i) => i === idx
+      ? { ...p, status: order[(order.indexOf(p.status) + 1) % order.length] }
+      : p
+    ));
+  };
 
   const saveMintConfig = async () => {
     setMintSaving(true);
@@ -331,6 +397,7 @@ export default function AdminPanel() {
           { id: "rewards", label: "History" },
           { id: "whitelist", label: `WL (${whitelist.length})` },
           { id: "nft", label: "💎 NFT Mint" },
+          { id: "zip", label: "⚡ ZIP Token" },
         ] as { id: Tab; label: string }[]).map((t) => (
           <button
             key={t.id}
@@ -941,6 +1008,136 @@ export default function AdminPanel() {
                 ))}
               </div>
             </div>
+
+          </div>
+        )}
+
+        {/* ── ZIP Token Control ── */}
+        {tab === "zip" && (
+          <div className="space-y-5">
+
+            {/* Key metrics */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-4">TOKEN METRICS</div>
+              <div className="space-y-3">
+                {([
+                  { key: "tokenPrice",        label: "Token Price",          placeholder: "e.g. $0.001 or TBA" },
+                  { key: "tgeDate",           label: "TGE Date",             placeholder: "e.g. Q3 2026 or TBA" },
+                  { key: "circulatingSupply", label: "Circulating Supply",   placeholder: "e.g. 10,000,000 or TBA" },
+                  { key: "contractAddress",   label: "Contract Address",     placeholder: "0x... or TBA" },
+                ] as { key: keyof typeof tInput; label: string; placeholder: string }[]).map((f) => (
+                  <div key={f.key}>
+                    <div className="text-gray-500 text-xs mb-1.5">{f.label}</div>
+                    <input
+                      type="text"
+                      value={tInput[f.key]}
+                      onChange={(e) => setTInput((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                      placeholder={f.placeholder}
+                      className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Exchange listings */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-3">EXCHANGE LISTINGS</div>
+              <div className="text-gray-600 text-xs mb-3">Tap status to cycle: TBA → Announced → Live</div>
+              <div className="space-y-2">
+                {listings.map((ex, i) => {
+                  const statusColor = ex.status === "live" ? "#00f5a0" : ex.status === "announced" ? "#f5a623" : "#555";
+                  const statusBg = ex.status === "live" ? "#00f5a015" : ex.status === "announced" ? "#f5a62315" : "#ffffff08";
+                  return (
+                    <div key={ex.name} className="flex items-center gap-3 px-3 py-3 rounded-xl" style={{ backgroundColor: "#0a0a0a", border: "1px solid #1e1e1e" }}>
+                      <div className="w-8 h-8 rounded-lg bg-[#141414] border border-[#222] flex items-center justify-center text-xs font-black text-gray-500 shrink-0">
+                        {ex.name.slice(0, 2)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-white text-sm font-semibold">{ex.name}</div>
+                        <div className="text-gray-600 text-xs">{ex.type}</div>
+                      </div>
+                      <button
+                        onClick={() => cycleListingStatus(i)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold transition-all active:scale-95 shrink-0"
+                        style={{ backgroundColor: statusBg, border: `1px solid ${statusColor}40`, color: statusColor }}
+                      >
+                        {ex.status === "live" ? "Live" : ex.status === "announced" ? "Announced" : "TBA"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Roadmap phase status */}
+            <div className="rounded-2xl p-5" style={{ backgroundColor: "#141414", border: "1.5px solid #222" }}>
+              <div className="text-xs font-bold tracking-widest text-gray-500 mb-3">ROADMAP STATUS</div>
+              <div className="text-gray-600 text-xs mb-3">Tap status to cycle: Upcoming → Active → Done</div>
+              <div className="space-y-2">
+                {roadmap.map((phase, i) => {
+                  const statusMap = {
+                    done:     { label: "Done",   color: "#00f5a0", bg: "#00f5a015" },
+                    active:   { label: "Active", color: "#f5a623", bg: "#f5a62315" },
+                    upcoming: { label: "Soon",   color: "#555",    bg: "#ffffff08" },
+                  };
+                  const s = statusMap[phase.status];
+                  return (
+                    <div key={i} className="flex items-center gap-3 px-3 py-3 rounded-xl" style={{ backgroundColor: "#0a0a0a", border: "1px solid #1e1e1e" }}>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-gray-500 text-xs">{phase.phase}</div>
+                        <div className="text-white text-sm font-semibold truncate">{phase.title}</div>
+                      </div>
+                      <button
+                        onClick={() => cycleRoadmapStatus(i)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold transition-all active:scale-95 shrink-0"
+                        style={{ backgroundColor: s.bg, border: `1px solid ${s.color}40`, color: s.color }}
+                      >
+                        {s.label}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Save */}
+            <button
+              onClick={saveToken}
+              disabled={tokenSaving}
+              className="w-full py-4 rounded-2xl font-black text-base transition-all active:scale-95"
+              style={{
+                background: tokenSaving ? "#1a1a1a" : "linear-gradient(135deg, #00f5a0, #00c878)",
+                color: tokenSaving ? "#444" : "#000",
+                border: "none",
+                boxShadow: tokenSaving ? "none" : "0 4px 20px #00f5a030",
+                opacity: tokenSaving ? 0.7 : 1,
+              }}
+            >
+              {tokenSaving ? "Saving..." : "💾 Save ZIP Token Info"}
+            </button>
+
+            {/* Live summary */}
+            {tokenInfo && (
+              <div className="rounded-2xl p-4" style={{ backgroundColor: "#0a0a0a", border: "1px solid #1a1a1a" }}>
+                <div className="text-xs font-bold tracking-widest text-gray-600 mb-3">CURRENTLY LIVE</div>
+                <div className="space-y-2 text-xs">
+                  {[
+                    { label: "Price",    value: tokenInfo.tokenPrice },
+                    { label: "TGE",      value: tokenInfo.tgeDate },
+                    { label: "Supply",   value: tokenInfo.circulatingSupply },
+                    { label: "Contract", value: tokenInfo.contractAddress === "TBA" ? "TBA" : `${tokenInfo.contractAddress.slice(0,8)}...` },
+                  ].map((item) => (
+                    <div key={item.label} className="flex justify-between">
+                      <span className="text-gray-600">{item.label}</span>
+                      <span className="font-bold" style={{ color: item.value === "TBA" ? "#f5a623" : "#00f5a0" }}>
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
           </div>
         )}
