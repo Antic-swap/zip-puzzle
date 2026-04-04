@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback } from "react";
 import type { Cell, DotCell, PuzzleLevel } from "@/features/app/types";
 import { useZipGame } from "@/features/app/use-zip-game";
 import { ZipGrid } from "@/features/app/components/zip-grid";
@@ -45,12 +45,15 @@ function TestPlay({
     phase,
     moves,
     elapsedMs,
-    onCellPointerDown,
-    onCellPointerEnter,
-    onPointerUp,
+    startDrag,
+    continueDrag,
+    endDrag,
     undo,
     reset,
   } = useZipGame(level);
+
+  const handleCellPointerDown = useCallback((cell: Cell) => startDrag(cell), [startDrag]);
+  const handleCellPointerEnter = useCallback((cell: Cell) => continueDrag(cell), [continueDrag]);
 
   const formatTime = (ms: number) => {
     const s = Math.floor(ms / 1000);
@@ -142,9 +145,9 @@ function TestPlay({
               level={level}
               path={path}
               pathSet={pathSet}
-              onCellPointerDown={onCellPointerDown}
-              onCellPointerEnter={onCellPointerEnter}
-              onPointerUp={onPointerUp}
+              onCellPointerDown={handleCellPointerDown}
+              onCellPointerEnter={handleCellPointerEnter}
+              onPointerUp={endDrag}
             />
           </div>
 
