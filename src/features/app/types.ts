@@ -15,7 +15,7 @@ export interface PuzzleLevel {
   difficulty: "EASY" | "MEDIUM" | "HARD";
   gridSize: number;
   dots: DotCell[];
-  solution: Cell[][]; // solution[i] = cells between dot[i] and dot[i+1]
+  solution?: Cell[] | Cell[][]; // optional: full path (Cell[]) or segments between dots (Cell[][])
 }
 
 export type Direction = "up" | "down" | "left" | "right";

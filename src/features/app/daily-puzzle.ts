@@ -132,7 +132,7 @@ function makePuzzle(
   name: string,
   path: Cell[],
   dotPositions: number[]
-): PuzzleLevel & { solution: Cell[] } {
+): PuzzleLevel {
   return {
     id,
     name,
@@ -157,7 +157,7 @@ const VRSNAKE = makeVertSnakeRightPath();
 // ── Daily puzzle pool (14 puzzles, all verified solvable) ─────────────────────
 // Dot positions are indices into the solution path — irregular spacing makes puzzles harder
 
-const DAILY_POOL: (PuzzleLevel & { solution: Cell[] })[] = [
+const DAILY_POOL: PuzzleLevel[] = [
   makePuzzle("d-7x7-1",  "Volt",   SNAKE,    [0, 5, 11, 16, 22, 27, 33, 40, 48]),
   makePuzzle("d-7x7-2",  "Surge",  VSNAKE,   [0, 6, 13, 18, 25, 31, 38, 43, 48]),
   makePuzzle("d-7x7-3",  "Arc",    SPIRAL,   [0, 4, 10, 17, 24, 31, 38, 43, 48]),
@@ -216,7 +216,7 @@ export function getDailyPuzzle(): PuzzleLevel & { dateKey: string } {
 /**
  * Returns all 14 puzzles with their full verified solutions (for admin panel).
  */
-export function getAllDailyPuzzles(): (PuzzleLevel & { solution: Cell[] })[] {
+export function getAllDailyPuzzles(): PuzzleLevel[] {
   return DAILY_POOL;
 }
 
